@@ -11,8 +11,8 @@
 //!   * fetch hover-preview media (backglass image + audio jingle) from
 //!     the companion [VPinMediaDB](crate::mediadb)
 //!   * surface "update available" badges in the launcher grid
-//!     (compare local VPS-recorded `updatedAt` vs the catalog's current
-//!     `updatedAt`)
+//!     (the local table tied to its own VPX table file, by author, then
+//!     versions compared — see [`update_check`])
 //!
 //! This whole pipeline is opt-in (config key `catalog_enrichment_enabled`)
 //! because the first sync downloads ~6.7 MB and the mediadb sync downloads
@@ -22,5 +22,6 @@
 pub mod fetch;
 pub mod matcher;
 pub mod models;
+pub mod update_check;
 
 pub use matcher::match_table_from_paths;

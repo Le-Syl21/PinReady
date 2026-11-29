@@ -1150,16 +1150,21 @@ impl Database {
         Ok(())
     }
 
-    /// Update only the `update_available` flag on an existing vps_link
-    /// row. No-op if the row doesn't exist (the catalog worker only
-    /// sets this after a successful match).
-    pub fn set_update_available(&self, rel_path: &str, available: bool) -> Result<()> {
+    /// Store the result of the update check: the VPS table file the local
+    /// table was identified as (`None` when it could not be told) and
+    /// whether a newer version of it is published.
+    pub fn set_update_check(
+        &self,
+        rel_path: &str,
+        vps_table_id: Option<&str>,
+        available: bool,
+    ) -> Result<()> {
         self.conn
             .execute(
-                "UPDATE vps_link SET update_available = ?2 WHERE rel_path = ?1",
-                rusqlite::params![rel_path, if available { 1 } else { 0 }],
+                "UPDATE vps_link SET vps_table_id = ?2, update_available = ?3 WHERE rel_path = ?1",
+                rusqlite::params![rel_path, vps_table_id, if available { 1 } else { 0 }],
             )
-            .context("Failed to update update_available")?;
+            .context("Failed to store the update check")?;
         Ok(())
     }
 

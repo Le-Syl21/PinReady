@@ -56,8 +56,8 @@ pub struct ScanJob {
     pub source_mtime: i64,
 }
 
-/// Whether a newer table file than the local one has been published: the
-/// latest `tableFile` timestamp of the game (VPSDB, ms) against the `.vpx`'s
+/// Whether a table file was published after the local one was saved: its
+/// `tableFile` timestamp (VPSDB, ms) against the `.vpx`'s
 /// own modification time (ms), with a day of tolerance so a file saved right
 /// after its release does not look outdated. Unknown on either side: no.
 pub fn update_is_available(latest_tf_ts: i64, local_mtime_ms: i64) -> bool {
@@ -231,26 +231,19 @@ fn process_table(
         existing.as_ref().map(|e| e.0.clone())
     };
 
-    // 1b. Update-available flag — compare the latest published
-    // tableFile updated_at against the local .vpx mtime. This drives
-    // the "↑" badge in the launcher.
+    // 1b. Update-available flag — tie the local table to its own VPX table
+    // file (by the author written in the .vpx) and compare versions. This
+    // drives the "↑" badge in the launcher.
     if let Some(vps_id) = &matched_vps_id
         && let Some(game) = games.iter().find(|g| &g.id == vps_id)
     {
-        let latest_tf_ts: i64 = game
-            .table_files
-            .iter()
-            .filter_map(|tf| tf.updated_at)
-            .max()
-            .unwrap_or(0);
-        let local_mtime_ms: i64 = std::fs::metadata(&job.vpx_path)
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
-        let outdated = update_is_available(latest_tf_ts, local_mtime_ms);
-        db.set_update_available(&job.rel_path, outdated)?;
+        let local = vpsdb::update_check::LocalTable::read(&job.vpx_path);
+        let result = vpsdb::update_check::check(&game.table_files, &local);
+        db.set_update_check(
+            &job.rel_path,
+            result.file.map(|f| f.id.as_str()),
+            result.available,
+        )?;
     }
 
     // 2. Media install — fetch bg.png and audio.mp3 from VPinMediaDB

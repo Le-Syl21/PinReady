@@ -16,7 +16,9 @@ const HOUSEKEEPING_EVERY: Duration = Duration::from_secs(60);
 /// How often the tiles re-read the links while a scan is running.
 const LINKS_WHILE_SCANNING: Duration = Duration::from_secs(2);
 /// Config key holding when the catalog was last refreshed (unix seconds).
-const KEY_CATALOG_AT: &str = "catalog_refreshed_at";
+/// `_v2` since the update check ties a table to its own table file: the
+/// new key makes the first start after the upgrade redo every flag.
+const KEY_CATALOG_AT: &str = "catalog_refreshed_at_v2";
 /// The VPS database changes a few times a day; once every six hours is plenty.
 const CATALOG_MAX_AGE_SECS: i64 = 6 * 3600;
 
@@ -123,7 +125,7 @@ impl App {
     }
 }
 
-/// Sync the VPS database, then redo the update flag of every linked table.
+/// Sync the VPS database, then redo the update check of every linked table.
 /// Returns how many flags changed.
 fn refresh_catalog(tables_dir: &std::path::Path) -> Result<usize, String> {
     let cache =
@@ -138,22 +140,12 @@ fn refresh_catalog(tables_dir: &std::path::Path) -> Result<usize, String> {
         let Some(game) = games.iter().find(|g| g.id == vps_id) else {
             continue;
         };
-        let latest = game
-            .table_files
-            .iter()
-            .filter_map(|tf| tf.updated_at)
-            .max()
-            .unwrap_or(0);
-        let local_ms = std::fs::metadata(tables_dir.join(&rel_path))
-            .ok()
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_millis() as i64)
-            .unwrap_or(0);
-        let outdated = crate::scan_worker::update_is_available(latest, local_ms);
+        let local = crate::vpsdb::update_check::LocalTable::read(&tables_dir.join(&rel_path));
+        let result = crate::vpsdb::update_check::check(&game.table_files, &local);
+        let outdated = result.available;
+        db.set_update_check(&rel_path, result.file.map(|f| f.id.as_str()), outdated)
+            .map_err(|e| format!("{e:#}"))?;
         if outdated != was_flagged {
-            db.set_update_available(&rel_path, outdated)
-                .map_err(|e| format!("{e:#}"))?;
             changed += 1;
         }
     }
