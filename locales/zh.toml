@@ -981,6 +981,6 @@ launcher_keyboard_tip = "在屏幕上显示键盘，无需真实键盘即可搜�
 launcher_kbd_space = "空格"
 launcher_kbd_clear = "清除"
 launcher_kbd_close = "关闭"
-launcher_kbd_help = "挡板按钮：左右 · MagnaSave 按钮：上下 · Start：输入按键 · 退出：关闭"
+launcher_kbd_help = "挡板按钮：左右 · 上挡板按钮：上下 · Start：输入按键 · 退出：关闭"
 system_keys_keyboard = "Lockbar，或单独轻按 Alt"
 system_keys_keyboard_do = "启动器：打开屏幕键盘进行搜索（单独 Alt：仅限机台）"

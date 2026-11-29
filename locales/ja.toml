@@ -981,6 +981,6 @@ launcher_keyboard_tip = "本物のキーボードがなくても台を検索で�
 launcher_kbd_space = "スペース"
 launcher_kbd_clear = "消去"
 launcher_kbd_close = "閉じる"
-launcher_kbd_help = "フリッパーボタン: 左右 · MagnaSaveボタン: 上下 · Start: キーを入力 · 終了: 閉じる"
+launcher_kbd_help = "フリッパーボタン: 左右 · 上段フリッパーボタン: 上下 · Start: キーを入力 · 終了: 閉じる"
 system_keys_keyboard = "Lockbar、または Alt だけを短く押す"
 system_keys_keyboard_do = "ランチャー: 検索用の画面キーボードを開く (Alt だけ: 筐体のみ)"

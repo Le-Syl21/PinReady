@@ -983,6 +983,6 @@ launcher_keyboard_tip = "Huonyesha kibodi kwenye skrini ili kutafuta meza bila k
 launcher_kbd_space = "Nafasi"
 launcher_kbd_clear = "Futa"
 launcher_kbd_close = "Funga"
-launcher_kbd_help = "Vitufe vya flipper: kushoto na kulia · Vitufe vya MagnaSave: juu na chini · Start: andika kitufe · Ondoka: funga"
+launcher_kbd_help = "Vitufe vya flipper: kushoto na kulia · Vitufe vya flipper za juu: juu na chini · Start: andika kitufe · Ondoka: funga"
 system_keys_keyboard = "Lockbar, au Alt peke yake kwa haraka"
 system_keys_keyboard_do = "Kizindua: hufungua kibodi ya skrini kutafuta (Alt peke yake: kwenye mashine tu)"

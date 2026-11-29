@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Toont een toetsenbord op het scherm, om zonder echt toe
 launcher_kbd_space = "Spatie"
 launcher_kbd_clear = "Wissen"
 launcher_kbd_close = "Sluiten"
-launcher_kbd_help = "Flipperknoppen: links en rechts · MagnaSave-knoppen: omhoog en omlaag · Start: toets typen · Afsluiten: sluiten"
+launcher_kbd_help = "Flipperknoppen: links en rechts · Knoppen van de bovenste flippers: omhoog en omlaag · Start: toets typen · Afsluiten: sluiten"
 system_keys_keyboard = "Lockbar, of Alt alleen kort indrukken"
 system_keys_keyboard_do = "Launcher: opent het schermtoetsenbord om te zoeken (Alt alleen: alleen op een kast)"

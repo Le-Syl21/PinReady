@@ -981,6 +981,6 @@ launcher_keyboard_tip = "اصل کی بورڈ کے بغیر ٹیبل تلاش ک
 launcher_kbd_space = "اسپیس"
 launcher_kbd_clear = "صاف کریں"
 launcher_kbd_close = "بند کریں"
-launcher_kbd_help = "فلپر بٹن: بائیں اور دائیں · MagnaSave بٹن: اوپر اور نیچے · Start: کلید ٹائپ کریں · باہر نکلیں: بند کریں"
+launcher_kbd_help = "فلپر بٹن: بائیں اور دائیں · اوپری فلپر بٹن: اوپر اور نیچے · Start: کلید ٹائپ کریں · باہر نکلیں: بند کریں"
 system_keys_keyboard = "Lockbar، یا صرف Alt کو ہلکا سا دبائیں"
 system_keys_keyboard_do = "لانچر: تلاش کے لیے اسکرین کی بورڈ کھولتا ہے (صرف Alt: صرف مشین پر)"

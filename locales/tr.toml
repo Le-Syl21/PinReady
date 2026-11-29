@@ -985,6 +985,6 @@ launcher_keyboard_tip = "Gerçek bir klavye olmadan masa aramak için ekranda bi
 launcher_kbd_space = "Boşluk"
 launcher_kbd_clear = "Temizle"
 launcher_kbd_close = "Kapat"
-launcher_kbd_help = "Flipper düğmeleri: sol ve sağ · MagnaSave düğmeleri: yukarı ve aşağı · Start: tuşu yaz · Çıkış: kapat"
+launcher_kbd_help = "Flipper düğmeleri: sol ve sağ · Üst flipper düğmeleri: yukarı ve aşağı · Start: tuşu yaz · Çıkış: kapat"
 system_keys_keyboard = "Lockbar veya tek başına kısa Alt"
 system_keys_keyboard_do = "Başlatıcı: aramak için ekran klavyesini açar (tek başına Alt: yalnızca makinede)"

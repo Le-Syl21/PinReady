@@ -988,6 +988,6 @@ launcher_keyboard_tip = "Affiche un clavier à l'écran, pour chercher une table
 launcher_kbd_space = "Espace"
 launcher_kbd_clear = "Effacer"
 launcher_kbd_close = "Fermer"
-launcher_kbd_help = "Boutons des flippers : gauche et droite · Boutons MagnaSave : haut et bas · Start : taper la touche · Quitter : fermer"
+launcher_kbd_help = "Boutons des flippers : gauche et droite · Boutons des flippers du haut : haut et bas · Start : taper la touche · Quitter : fermer"
 system_keys_keyboard = "Lockbar, ou Alt appuyé seul"
 system_keys_keyboard_do = "Lanceur : ouvre le clavier à l'écran pour chercher (Alt seul : sur un flipper seulement)"

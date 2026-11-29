@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Mostra una tastiera sullo schermo, per cercare un tavol
 launcher_kbd_space = "Spazio"
 launcher_kbd_clear = "Cancella"
 launcher_kbd_close = "Chiudi"
-launcher_kbd_help = "Pulsanti dei flipper: sinistra e destra · Pulsanti MagnaSave: su e giù · Start: digita il tasto · Esci: chiudi"
+launcher_kbd_help = "Pulsanti dei flipper: sinistra e destra · Pulsanti dei flipper superiori: su e giù · Start: digita il tasto · Esci: chiudi"
 system_keys_keyboard = "Lockbar, o Alt premuto da solo"
 system_keys_keyboard_do = "Launcher: apre la tastiera sullo schermo per cercare (Alt da solo: solo su un cabinato)"

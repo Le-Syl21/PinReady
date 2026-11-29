@@ -982,6 +982,6 @@ launcher_keyboard_tip = "আসল কিবোর্ড ছাড়া টে�
 launcher_kbd_space = "স্পেস"
 launcher_kbd_clear = "মুছুন"
 launcher_kbd_close = "বন্ধ করুন"
-launcher_kbd_help = "ফ্লিপার বোতাম: বাম ও ডান · MagnaSave বোতাম: উপর ও নিচ · Start: কী টাইপ করুন · প্রস্থান: বন্ধ করুন"
+launcher_kbd_help = "ফ্লিপার বোতাম: বাম ও ডান · উপরের ফ্লিপার বোতাম: উপর ও নিচ · Start: কী টাইপ করুন · প্রস্থান: বন্ধ করুন"
 system_keys_keyboard = "Lockbar, অথবা শুধু Alt অল্প চাপুন"
 system_keys_keyboard_do = "লঞ্চার: খোঁজার জন্য স্ক্রিন কিবোর্ড খোলে (শুধু Alt: কেবল মেশিনে)"

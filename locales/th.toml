@@ -980,6 +980,6 @@ launcher_keyboard_tip = "แสดงแป้นพิมพ์บนหน้�
 launcher_kbd_space = "เว้นวรรค"
 launcher_kbd_clear = "ล้าง"
 launcher_kbd_close = "ปิด"
-launcher_kbd_help = "ปุ่มฟลิปเปอร์: ซ้ายและขวา · ปุ่ม MagnaSave: ขึ้นและลง · Start: พิมพ์ปุ่ม · ออก: ปิด"
+launcher_kbd_help = "ปุ่มฟลิปเปอร์: ซ้ายและขวา · ปุ่มฟลิปเปอร์ด้านบน: ขึ้นและลง · Start: พิมพ์ปุ่ม · ออก: ปิด"
 system_keys_keyboard = "Lockbar หรือกด Alt อย่างเดียวสั้นๆ"
 system_keys_keyboard_do = "ตัวเปิด: เปิดแป้นพิมพ์บนหน้าจอเพื่อค้นหา (Alt อย่างเดียว: เฉพาะบนตู้)"

@@ -979,6 +979,6 @@ launcher_keyboard_tip = "在螢幕上顯示鍵盤，不需要實體鍵盤也能�
 launcher_kbd_space = "空白"
 launcher_kbd_clear = "清除"
 launcher_kbd_close = "關閉"
-launcher_kbd_help = "擋板按鈕：左右 · MagnaSave 按鈕：上下 · Start：輸入按鍵 · 離開：關閉"
+launcher_kbd_help = "擋板按鈕：左右 · 上擋板按鈕：上下 · Start：輸入按鍵 · 離開：關閉"
 system_keys_keyboard = "Lockbar，或單獨輕按 Alt"
 system_keys_keyboard_do = "啟動器：開啟螢幕鍵盤進行搜尋（單獨 Alt：僅限機台）"

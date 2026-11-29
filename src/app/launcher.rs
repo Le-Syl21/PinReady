@@ -2502,9 +2502,9 @@ impl App {
     }
 
     /// Find launcher navigation action for a button.
-    /// Only matches LeftFlipper, RightFlipper, LeftMagna, RightMagna, Start,
-    /// LaunchBall, ExitGame — ignores StagedFlipper and other actions to avoid
-    /// conflicts when flipper and staged are on the same physical button.
+    /// The main actions win over the secondary ones: on many cabinets the
+    /// staged (upper) flipper is mapped on the same physical button as the
+    /// flipper, and that button must keep moving the selection.
     fn action_for_launcher_nav(&self, button: u8) -> Option<String> {
         const NAV_ACTIONS: &[&str] = &[
             "LeftFlipper",
@@ -2516,17 +2516,22 @@ impl App {
             "ExitGame",
             "Lockbar",
         ];
-        for action in &self.actions {
-            if !NAV_ACTIONS.contains(&action.setting_id) {
-                continue;
-            }
-            if let Some(inputs::CapturedInput::JoystickButton { button: b, .. }) = &action.joystick
-                && *b == button
-            {
-                return Some(action.setting_id.to_string());
-            }
-        }
-        None
+        const SECONDARY_ACTIONS: &[&str] =
+            &["LeftStagedFlipper", "RightStagedFlipper", "ExtraBall"];
+        let on_button = |action: &&inputs::InputAction| {
+            matches!(
+                &action.joystick,
+                Some(inputs::CapturedInput::JoystickButton { button: b, .. }) if *b == button
+            )
+        };
+        let find = |names: &[&str]| {
+            self.actions
+                .iter()
+                .filter(|a| names.contains(&a.setting_id))
+                .find(on_button)
+                .map(|a| a.setting_id.to_string())
+        };
+        find(NAV_ACTIONS).or_else(|| find(SECONDARY_ACTIONS))
     }
 
     /// Send `Close` to every cover viewport we may have spawned
@@ -2729,8 +2734,11 @@ impl App {
             match action {
                 LauncherAction::PrevCard => kb.left(),
                 LauncherAction::NextCard => kb.right(),
-                LauncherAction::PrevRow => kb.up(),
-                LauncherAction::NextRow => kb.down(),
+                // The upper flippers move between the rows (the rating they
+                // give outside the keyboard means nothing here); the
+                // MagnaSave buttons as well.
+                LauncherAction::PrevRow | LauncherAction::AdjustRating(..=-1) => kb.up(),
+                LauncherAction::NextRow | LauncherAction::AdjustRating(1..) => kb.down(),
                 LauncherAction::Launch => {
                     let key = kb.key();
                     self.vkbd_press(key);

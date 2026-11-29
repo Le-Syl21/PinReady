@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Menampilkan keyboard di layar untuk mencari meja tanpa 
 launcher_kbd_space = "Spasi"
 launcher_kbd_clear = "Hapus"
 launcher_kbd_close = "Tutup"
-launcher_kbd_help = "Tombol flipper: kiri dan kanan · Tombol MagnaSave: atas dan bawah · Start: ketik tombol · Keluar: tutup"
+launcher_kbd_help = "Tombol flipper: kiri dan kanan · Tombol flipper atas: atas dan bawah · Start: ketik tombol · Keluar: tutup"
 system_keys_keyboard = "Lockbar, atau Alt saja ditekan singkat"
 system_keys_keyboard_do = "Peluncur: membuka keyboard layar untuk mencari (Alt saja: hanya di mesin)"

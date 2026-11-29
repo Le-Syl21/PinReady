@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Pokazuje klawiaturę na ekranie, aby wyszukać stół b
 launcher_kbd_space = "Spacja"
 launcher_kbd_clear = "Wyczyść"
 launcher_kbd_close = "Zamknij"
-launcher_kbd_help = "Przyciski flipperów: lewo i prawo · Przyciski MagnaSave: góra i dół · Start: wpisz klawisz · Wyjdź: zamknij"
+launcher_kbd_help = "Przyciski flipperów: lewo i prawo · Przyciski górnych flipperów: góra i dół · Start: wpisz klawisz · Wyjdź: zamknij"
 system_keys_keyboard = "Lockbar lub sam Alt krótko"
 system_keys_keyboard_do = "Launcher: otwiera klawiaturę ekranową do wyszukiwania (sam Alt: tylko w automacie)"

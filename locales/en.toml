@@ -988,6 +988,6 @@ launcher_keyboard_tip = "Shows a keyboard on the screen, to search for a table w
 launcher_kbd_space = "Space"
 launcher_kbd_clear = "Clear"
 launcher_kbd_close = "Close"
-launcher_kbd_help = "Flipper buttons: left and right · MagnaSave buttons: up and down · Start: type the key · Exit: close"
+launcher_kbd_help = "Flipper buttons: left and right · Upper flipper buttons: up and down · Start: type the key · Exit: close"
 system_keys_keyboard = "Lockbar, or Alt tapped alone"
 system_keys_keyboard_do = "Launcher: opens the on-screen keyboard to search (Alt alone: on a cabinet only)"

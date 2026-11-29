@@ -982,6 +982,6 @@ launcher_keyboard_tip = "실제 키보드 없이 테이블을 검색할 수 있�
 launcher_kbd_space = "스페이스"
 launcher_kbd_clear = "지우기"
 launcher_kbd_close = "닫기"
-launcher_kbd_help = "플리퍼 버튼: 왼쪽과 오른쪽 · MagnaSave 버튼: 위와 아래 · Start: 키 입력 · 종료: 닫기"
+launcher_kbd_help = "플리퍼 버튼: 왼쪽과 오른쪽 · 위쪽 플리퍼 버튼: 위와 아래 · Start: 키 입력 · 종료: 닫기"
 system_keys_keyboard = "Lockbar 또는 Alt만 짧게 누르기"
 system_keys_keyboard_do = "런처: 검색용 화면 키보드를 엽니다 (Alt만: 기기에서만)"

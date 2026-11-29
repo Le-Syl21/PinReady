@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Zobrazí klávesnicu na obrazovke, aby ste mohli hľada
 launcher_kbd_space = "Medzera"
 launcher_kbd_clear = "Vymazať"
 launcher_kbd_close = "Zavrieť"
-launcher_kbd_help = "Tlačidlá flipperov: vľavo a vpravo · Tlačidlá MagnaSave: hore a dole · Start: napísať kláves · Ukončiť: zavrieť"
+launcher_kbd_help = "Tlačidlá flipperov: vľavo a vpravo · Tlačidlá horných flipperov: hore a dole · Start: napísať kláves · Ukončiť: zavrieť"
 system_keys_keyboard = "Lockbar, alebo samotný Alt krátko"
 system_keys_keyboard_do = "Spúšťač: otvorí klávesnicu na obrazovke na hľadanie (samotný Alt: len na automate)"

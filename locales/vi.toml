@@ -981,6 +981,6 @@ launcher_keyboard_tip = "Hiện bàn phím trên màn hình để tìm bàn chơ
 launcher_kbd_space = "Dấu cách"
 launcher_kbd_clear = "Xóa"
 launcher_kbd_close = "Đóng"
-launcher_kbd_help = "Nút flipper: trái và phải · Nút MagnaSave: lên và xuống · Start: gõ phím · Thoát: đóng"
+launcher_kbd_help = "Nút flipper: trái và phải · Nút flipper trên: lên và xuống · Start: gõ phím · Thoát: đóng"
 system_keys_keyboard = "Lockbar, hoặc chỉ nhấn nhanh Alt"
 system_keys_keyboard_do = "Trình khởi chạy: mở bàn phím trên màn hình để tìm (chỉ Alt: chỉ trên máy)"

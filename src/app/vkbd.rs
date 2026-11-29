@@ -3,9 +3,10 @@
 //! A cabinet often has no keyboard, and the search is type-anywhere: without
 //! one it could not be used. This keyboard types into the same search, with
 //! the mouse or a touch screen, or with the cabinet's buttons: while it is
-//! open the flippers move left and right, the MagnaSave buttons move up and
-//! down, Start (or Enter) presses the key under the highlight and Exit (or
-//! Escape) closes it.
+//! open the flippers move left and right (on to the next or previous row at
+//! the end of one, so the two flippers alone reach every key), the upper
+//! flippers move up and down (the MagnaSave buttons too), Start (or Enter)
+//! presses the key under the highlight and Exit (or Escape) closes it.
 //!
 //! It opens with the header button (Alt + its letter), the small keyboard
 //! chip always shown in a corner of the launcher, the cabinet's Lockbar
@@ -104,15 +105,27 @@ impl VirtualKeyboard {
         ROWS[self.row][self.col]
     }
 
-    /// One key to the left, wrapping round the row.
+    /// One key to the left; from the first key of a row, the last key of
+    /// the row above (the bottom row from the top one). A cabinet with only
+    /// the two flippers still reaches every key.
     pub fn left(&mut self) {
-        let n = ROWS[self.row].len();
-        self.col = (self.col + n - 1) % n;
+        if self.col > 0 {
+            self.col -= 1;
+        } else {
+            self.row = (self.row + ROWS.len() - 1) % ROWS.len();
+            self.col = ROWS[self.row].len() - 1;
+        }
     }
 
-    /// One key to the right, wrapping round the row.
+    /// One key to the right; from the last key of a row, the first key of
+    /// the row below (the top row from the bottom one).
     pub fn right(&mut self) {
-        self.col = (self.col + 1) % ROWS[self.row].len();
+        if self.col + 1 < ROWS[self.row].len() {
+            self.col += 1;
+        } else {
+            self.row = (self.row + 1) % ROWS.len();
+            self.col = 0;
+        }
     }
 
     /// One row up (wrapping to the bottom), on the key above the middle of
@@ -485,13 +498,22 @@ mod tests {
     }
 
     #[test]
-    fn left_and_right_wrap_round_the_row() {
+    fn left_and_right_go_on_to_the_next_row() {
         let mut k = VirtualKeyboard::new();
         assert_eq!(k.key(), Key::Char('A'));
-        k.left();
-        assert_eq!(k.key(), Key::Char('J'));
+        k.left(); // end of the digits row
+        assert_eq!(k.key(), Key::Char('0'));
         k.right();
         assert_eq!(k.key(), Key::Char('A'));
+        let mut k = VirtualKeyboard { row: 1, col: 9 }; // J
+        k.right();
+        assert_eq!(k.key(), Key::Char('K'));
+        // the last key of the keyboard leads back to the first one, and back
+        let mut k = VirtualKeyboard { row: 4, col: 3 };
+        k.right();
+        assert_eq!(k.key(), Key::Char('1'));
+        k.left();
+        assert_eq!((k.row, k.col), (4, 3));
     }
 
     #[test]

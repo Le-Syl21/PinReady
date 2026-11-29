@@ -983,6 +983,6 @@ launcher_keyboard_tip = "Mostra um teclado no ecrã para procurar uma mesa sem u
 launcher_kbd_space = "Espaço"
 launcher_kbd_clear = "Apagar"
 launcher_kbd_close = "Fechar"
-launcher_kbd_help = "Botões dos flippers: esquerda e direita · Botões MagnaSave: cima e baixo · Start: escrever a tecla · Sair: fechar"
+launcher_kbd_help = "Botões dos flippers: esquerda e direita · Botões dos flippers superiores: cima e baixo · Start: escrever a tecla · Sair: fechar"
 system_keys_keyboard = "Lockbar, ou Alt premido sozinho"
 system_keys_keyboard_do = "Lançador: abre o teclado no ecrã para procurar (Alt sozinho: só numa máquina)"

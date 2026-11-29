@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Visar ett tangentbord på skärmen för att söka efter
 launcher_kbd_space = "Mellanslag"
 launcher_kbd_clear = "Rensa"
 launcher_kbd_close = "Stäng"
-launcher_kbd_help = "Flipperknappar: vänster och höger · MagnaSave-knappar: upp och ner · Start: skriv tangenten · Avsluta: stäng"
+launcher_kbd_help = "Flipperknappar: vänster och höger · Övre flipperknappar: upp och ner · Start: skriv tangenten · Avsluta: stäng"
 system_keys_keyboard = "Lockbar, eller Alt tryckt ensam"
 system_keys_keyboard_do = "Startprogram: öppnar skärmtangentbordet för att söka (Alt ensam: bara på en maskin)"

@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Показывает клавиатуру на экра
 launcher_kbd_space = "Пробел"
 launcher_kbd_clear = "Очистить"
 launcher_kbd_close = "Закрыть"
-launcher_kbd_help = "Кнопки флипперов: влево и вправо · Кнопки MagnaSave: вверх и вниз · Start: ввести клавишу · Выход: закрыть"
+launcher_kbd_help = "Кнопки флипперов: влево и вправо · Кнопки верхних флипперов: вверх и вниз · Start: ввести клавишу · Выход: закрыть"
 system_keys_keyboard = "Lockbar или короткое нажатие одного Alt"
 system_keys_keyboard_do = "Лаунчер: открывает экранную клавиатуру для поиска (один Alt: только на автомате)"

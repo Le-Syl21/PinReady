@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Näyttää näppäimistön ruudulla, jotta voit etsiä 
 launcher_kbd_space = "Välilyönti"
 launcher_kbd_clear = "Tyhjennä"
 launcher_kbd_close = "Sulje"
-launcher_kbd_help = "Flipperipainikkeet: vasen ja oikea · MagnaSave-painikkeet: ylös ja alas · Start: kirjoita näppäin · Lopeta: sulje"
+launcher_kbd_help = "Flipperipainikkeet: vasen ja oikea · Ylempien flipperien painikkeet: ylös ja alas · Start: kirjoita näppäin · Lopeta: sulje"
 system_keys_keyboard = "Lockbar, tai pelkkä Alt lyhyesti"
 system_keys_keyboard_do = "Käynnistin: avaa ruutunäppäimistön hakua varten (pelkkä Alt: vain flipperikaapissa)"

@@ -982,6 +982,6 @@ launcher_keyboard_tip = "Zeigt eine Tastatur auf dem Bildschirm, um ohne echte T
 launcher_kbd_space = "Leertaste"
 launcher_kbd_clear = "Löschen"
 launcher_kbd_close = "Schließen"
-launcher_kbd_help = "Flipper-Tasten: links und rechts · MagnaSave-Tasten: hoch und runter · Start: Taste tippen · Beenden: schließen"
+launcher_kbd_help = "Flipper-Tasten: links und rechts · Tasten der oberen Flipper: hoch und runter · Start: Taste tippen · Beenden: schließen"
 system_keys_keyboard = "Lockbar oder Alt allein kurz drücken"
 system_keys_keyboard_do = "Launcher: öffnet die Bildschirmtastatur zum Suchen (Alt allein: nur am Flipperautomaten)"
