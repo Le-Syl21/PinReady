@@ -14,6 +14,26 @@
 //! Latin letter (Cyrillic, CJK, Arabic…) gets the English label's letter in
 //! brackets after it, as Windows does: "設定 (C)".
 
+/// How long the character of an Alt chord may lag behind its key.
+const PENDING_TEXT_SECS: f64 = 0.5;
+
+/// `text` is the late character of an Alt chord still in `pending`: drop
+/// that entry and tell the caller to drop the text.
+fn take_pending(pending: &mut Vec<(char, f64)>, text: &str) -> bool {
+    let mut chars = text.chars();
+    let (Some(c), None) = (chars.next(), chars.next()) else {
+        return false;
+    };
+    let c = c.to_ascii_uppercase();
+    match pending.iter().position(|(p, _)| *p == c) {
+        Some(at) => {
+            pending.remove(at);
+            true
+        }
+        None => false,
+    }
+}
+
 /// One frame's mnemonics on one screen.
 #[derive(Clone, Default)]
 pub struct Mnemonics {
@@ -56,7 +76,17 @@ impl Mnemonics {
     /// the launcher navigation and the search read it.
     pub fn begin(ctx: &egui::Context) -> Self {
         let mut pressed = Vec::new();
+        // Letters taken as Alt chords whose typed character is still due. On
+        // Wayland the text of a key comes through the input method, which can
+        // hand it over in a later frame than the key itself (and after Alt was
+        // released), so the frame's Alt state alone let "l" of Alt+L reach the
+        // type-anywhere search.
+        let pending_id = egui::Id::unique("pinready_mnemonic_pending_text");
+        let mut pending: Vec<(char, f64)> =
+            ctx.data(|d| d.get_temp(pending_id)).unwrap_or_default();
         ctx.input_mut(|i| {
+            let now = i.time;
+            pending.retain(|(_, t)| now - t < PENDING_TEXT_SECS);
             let chord = |m: &egui::Modifiers| m.alt && !m.ctrl && !m.mac_cmd;
             let alt_held = chord(&i.modifiers);
             i.events.retain(|e| match e {
@@ -72,6 +102,7 @@ impl Mnemonics {
                         Some(c) => {
                             if *down {
                                 pressed.push(c.to_ascii_uppercase());
+                                pending.push((c.to_ascii_uppercase(), now));
                             }
                             false
                         }
@@ -79,10 +110,15 @@ impl Mnemonics {
                     }
                 }
                 // what Option + letter typed on macOS
-                egui::Event::Text(_) if alt_held => false,
+                egui::Event::Text(s) if alt_held => {
+                    take_pending(&mut pending, s);
+                    false
+                }
+                egui::Event::Text(s) => !take_pending(&mut pending, s),
                 _ => true,
             });
         });
+        ctx.data_mut(|d| d.insert_temp(pending_id, pending));
         Self {
             used: Vec::new(),
             pressed,
@@ -336,5 +372,92 @@ mod tests {
         let mut m = picker();
         let a = m.pick("\u{2190}  Précédent", "Previous");
         assert_eq!((a.key, a.underline), (Some('P'), Some(3)));
+    }
+
+    fn frame(
+        ctx: &egui::Context,
+        t: f64,
+        modifiers: egui::Modifiers,
+        events: Vec<egui::Event>,
+    ) -> (Mnemonics, Vec<egui::Event>) {
+        let mut seen = Vec::new();
+        let mut mn = None;
+        let input = egui::RawInput {
+            time: Some(t),
+            events: std::iter::once(egui::Event::ModifiersChanged(modifiers))
+                .chain(events)
+                .collect(),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            mn = Some(Mnemonics::begin(ui.ctx()));
+            seen = ui.input(|i| {
+                i.events
+                    .iter()
+                    .filter(|e| !matches!(e, egui::Event::ModifiersChanged(_)))
+                    .cloned()
+                    .collect()
+            });
+        });
+        out.textures_delta.clear();
+        (mn.unwrap(), seen)
+    }
+
+    fn key_l(modifiers: egui::Modifiers) -> egui::Event {
+        egui::Event::Key {
+            key: egui::Key::L,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+
+    #[test]
+    fn late_text_of_an_alt_chord_is_dropped() {
+        let ctx = egui::Context::default();
+        let (mn, seen) = frame(
+            &ctx,
+            1.0,
+            egui::Modifiers::ALT,
+            vec![key_l(egui::Modifiers::ALT)],
+        );
+        assert_eq!(mn.pressed, vec!['L']);
+        assert!(seen.is_empty());
+        // the input method hands "l" over a frame later, Alt already released
+        let (_, seen) = frame(
+            &ctx,
+            1.05,
+            egui::Modifiers::NONE,
+            vec![egui::Event::Text("l".into())],
+        );
+        assert!(seen.is_empty(), "{seen:?}");
+        // the next "l" is typed for real
+        let (_, seen) = frame(
+            &ctx,
+            1.1,
+            egui::Modifiers::NONE,
+            vec![egui::Event::Text("l".into())],
+        );
+        assert_eq!(seen, vec![egui::Event::Text("l".into())]);
+    }
+
+    #[test]
+    fn text_in_the_same_frame_clears_the_pending_letter() {
+        let ctx = egui::Context::default();
+        let (_, seen) = frame(
+            &ctx,
+            1.0,
+            egui::Modifiers::ALT,
+            vec![key_l(egui::Modifiers::ALT), egui::Event::Text("l".into())],
+        );
+        assert!(seen.is_empty());
+        let (_, seen) = frame(
+            &ctx,
+            1.05,
+            egui::Modifiers::NONE,
+            vec![egui::Event::Text("l".into())],
+        );
+        assert_eq!(seen, vec![egui::Event::Text("l".into())]);
     }
 }
