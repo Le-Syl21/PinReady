@@ -760,6 +760,174 @@ fn find_flat_panel(
     best
 }
 
+/// A screen area drawn as an outlined box: four straight lines of one colour
+/// (a red frame, a gold bezel) around a dark inside, with artwork (the game's
+/// logo) drawn in the middle of it. The dark-hole search only sees the gaps
+/// around the logo; here the box itself is found, and the DMD is fitted in
+/// its middle. Returns the inside's area and the fitted rectangle.
+fn find_framed_panel(image: &image::DynamicImage, shape: Shape) -> Option<(usize, DmdRect)> {
+    /// How far a pixel of a line may stray from the line's colour, per channel.
+    const LINE_TOL: i32 = 40;
+    /// How much a line differs from the row next to it (mean per channel).
+    const EDGE: f32 = 30.0;
+    /// The inside next to the lines is black: mean luminance below this (a
+    /// dark red bezel inside a lighter edge, Steve Miller Band's score
+    /// boxes, is about 37 and is not the inside).
+    const DARK_BAND: f32 = 24.0;
+    /// Width of the band just inside the lines that has to be dark.
+    const BAND: usize = 4;
+    let rgba = image.to_rgba8();
+    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
+    if width < 64 || height < 24 {
+        return None;
+    }
+    let px = |x: usize, y: usize| -> [i32; 3] {
+        let p = rgba.get_pixel(x as u32, y as u32).0;
+        if p[3] < 32 {
+            [0, 0, 0]
+        } else {
+            [i32::from(p[0]), i32::from(p[1]), i32::from(p[2])]
+        }
+    };
+    let close = |a: [i32; 3], b: [i32; 3], tol: i32| (0..3).all(|c| (a[c] - b[c]).abs() <= tol);
+    let luma_of = |c: [i32; 3]| (c[0] * 299 + c[1] * 587 + c[2] * 114) as f32 / 1000.0;
+    let min_w = (width as f32 * MIN_WIDTH_SHARE) as usize;
+    let min_h = ((height as f32 * MIN_HEIGHT_SHARE) as usize).max(12);
+
+    // horizontal lines: long runs of one colour that differ from the row above
+    // or below (a flat background does not, only its edge)
+    struct Line {
+        y: usize,
+        x0: usize,
+        x1: usize,
+        colour: [i32; 3],
+    }
+    let mut lines: Vec<Line> = Vec::new();
+    for y in 1..height - 1 {
+        let mut x = 0;
+        while x < width {
+            let start = x;
+            let colour = px(x, y);
+            while x < width && close(px(x, y), colour, LINE_TOL) {
+                x += 1;
+            }
+            if x - start < min_w {
+                continue;
+            }
+            let diff = |ny: usize| {
+                (start..x)
+                    .map(|cx| {
+                        let (a, b) = (px(cx, y), px(cx, ny));
+                        (0..3).map(|c| (a[c] - b[c]).abs()).sum::<i32>() as f32 / 3.0
+                    })
+                    .sum::<f32>()
+                    / (x - start) as f32
+            };
+            if diff(y - 1).max(diff(y + 1)) >= EDGE {
+                lines.push(Line {
+                    y,
+                    x0: start,
+                    x1: x - 1,
+                    colour,
+                });
+            }
+        }
+    }
+    let slack = (width / 50).max(4);
+    // whether most of a row / column span is of the line's colour
+    let row_is = |row: usize, x0: usize, x1: usize, colour: [i32; 3], share: usize| {
+        let n = (x0..=x1)
+            .filter(|&cx| close(px(cx, row), colour, LINE_TOL))
+            .count();
+        n * 100 >= (x1 + 1 - x0) * share
+    };
+    let col_is = |col: usize, y0: usize, y1: usize, colour: [i32; 3], share: usize| {
+        let n = (y0..=y1)
+            .filter(|&cy| close(px(col, cy), colour, LINE_TOL))
+            .count();
+        n * 100 >= (y1 + 1 - y0) * share
+    };
+    let mut best: Option<(usize, DmdRect)> = None;
+    for (i, top) in lines.iter().enumerate() {
+        for bottom in &lines[i + 1..] {
+            if bottom.y < top.y + min_h
+                || top.x0.abs_diff(bottom.x0) > slack
+                || top.x1.abs_diff(bottom.x1) > slack
+                || !close(top.colour, bottom.colour, LINE_TOL)
+            {
+                continue;
+            }
+            let colour = top.colour;
+            // the two sides: columns of the line's colour near both ends
+            let side = |from: usize| {
+                (from.saturating_sub(3)..=(from + 3).min(width - 1))
+                    .find(|&col| col_is(col, top.y, bottom.y, colour, 85))
+            };
+            let (Some(left), Some(right)) =
+                (side(top.x0.min(bottom.x0)), side(top.x1.max(bottom.x1)))
+            else {
+                continue;
+            };
+            if right < left + min_w {
+                continue;
+            }
+            // the inside: in from each line while the row or column is the line
+            let margin = (right - left) / 8;
+            let (mut t, mut b) = (top.y, bottom.y);
+            while t < b && row_is(t, left + margin, right - margin, colour, 60) {
+                t += 1;
+            }
+            while b > t && row_is(b, left + margin, right - margin, colour, 60) {
+                b -= 1;
+            }
+            let (mut l, mut r) = (left, right);
+            while l < r && t < b && col_is(l, t, b, colour, 60) {
+                l += 1;
+            }
+            while r > l && t < b && col_is(r, t, b, colour, 60) {
+                r -= 1;
+            }
+            if r <= l + 2 * BAND || b <= t + 2 * BAND {
+                continue;
+            }
+            let (iw, ih) = (r + 1 - l, b + 1 - t);
+            let ratio = iw as f32 / ih as f32;
+            let aspect = shape.aspect();
+            if iw < min_w || ih < min_h || ratio < aspect * 0.6 || ratio > aspect * 1.6 {
+                continue;
+            }
+            // dark just inside the lines, and the lines stand out from it
+            let mut sum = 0f32;
+            let mut count = 0usize;
+            for cy in t..=b {
+                for cx in l..=r {
+                    let in_band = cy < t + BAND || cy + BAND > b || cx < l + BAND || cx + BAND > r;
+                    if in_band {
+                        sum += luma_of(px(cx, cy));
+                        count += 1;
+                    }
+                }
+            }
+            let band = sum / count.max(1) as f32;
+            let line = luma_of(colour);
+            let chroma = colour.iter().max().unwrap_or(&0) - colour.iter().min().unwrap_or(&0);
+            if band >= DARK_BAND || (line - band < 30.0 && chroma < 60) {
+                continue;
+            }
+            let area = iw * ih;
+            if best.is_none_or(|(a, _)| area > a) {
+                // a little room inside the lines
+                let inset = (ih / 20).max(1);
+                best = Some((
+                    area,
+                    fit_aspect(l + inset, t + inset, iw - 2 * inset, ih - 2 * inset, aspect),
+                ));
+            }
+        }
+    }
+    best
+}
+
 /// Look at the text of a `.directb2s` of a game with the given `screen`.
 ///
 /// The screen decides what is looked for: nothing for a game with segment
@@ -827,6 +995,16 @@ pub fn analyze(doc: &[u8], screen: Screen) -> Result<Analysis> {
             (Some((_, d)), None) => Some(d),
             (None, Some((_, f))) => Some(f),
             (None, None) => None,
+        };
+        // An outlined box with the game's logo inside: what was found is
+        // only a gap beside the logo, the box is the screen area
+        let area = |r: &DmdRect| r.w as usize * r.h as usize;
+        let best = match (best, find_framed_panel(&image, shape)) {
+            (Some(found), Some((_, framed))) if area(&framed) * 2 > area(&found) * 3 => {
+                Some(framed)
+            }
+            (None, Some((_, framed))) => Some(framed),
+            (best, _) => best,
         };
         if let Some(rect) = best {
             return Ok(Analysis::Missing(rect));
@@ -1072,6 +1250,64 @@ pub fn backup_path(backup_root: &Path, file: &Path) -> PathBuf {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "backglass.directb2s".into());
     backup_root.join(folder).join(format!("{name}.orig"))
+}
+
+/// A folder of originals left by the first version of this module on one
+/// cabinet: `~/b2s-originals-backup/<hash>/<name>.orig`, the layout of
+/// [`backup_path`]. The code never wrote there (it always used `b2s-backup`
+/// in PinReady's data folder); the backups were moved there by hand. Without
+/// them, the files fixed then look like their author's and are never redone.
+pub fn legacy_backup_root() -> Option<PathBuf> {
+    dirs::home_dir().map(|h| h.join("b2s-originals-backup"))
+}
+
+/// Move the original of `file` from `legacy_root` to where [`backup_path`]
+/// keeps it, when it is not there yet: the same `<hash>/<name>.orig` first,
+/// else a file of the same name that is exactly the original of the current
+/// file (see [`own_original`]; the hash changes when the tables folder
+/// moved). Returns whether one was moved.
+pub fn adopt_legacy_backup(file: &Path, backup_root: &Path, legacy_root: &Path) -> bool {
+    let backup = backup_path(backup_root, file);
+    if backup.exists() || !legacy_root.is_dir() {
+        return false;
+    }
+    let same_place = backup
+        .strip_prefix(backup_root)
+        .ok()
+        .map(|rel| legacy_root.join(rel))
+        .filter(|p| p.is_file());
+    let found = same_place.or_else(|| {
+        let name = backup.file_name()?.to_owned();
+        let doc = std::fs::read(file).ok()?;
+        std::fs::read_dir(legacy_root)
+            .ok()?
+            .flatten()
+            .map(|d| d.path().join(&name))
+            .find(|p| p.is_file() && own_original(&doc, p).is_some())
+    });
+    let Some(from) = found else {
+        return false;
+    };
+    if let Some(dir) = backup.parent()
+        && std::fs::create_dir_all(dir).is_err()
+    {
+        return false;
+    }
+    let moved = std::fs::rename(&from, &backup).is_ok()
+        || (std::fs::copy(&from, &backup).is_ok() && std::fs::remove_file(&from).is_ok());
+    if moved {
+        log::info!(
+            "b2s_dmd: original of {} moved from {} to {}",
+            file.display(),
+            from.display(),
+            backup.display()
+        );
+        // the folder of that file, now empty
+        if let Some(dir) = from.parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    moved
 }
 
 /// The original of `doc`, when `doc` is that original plus the one `<Displays>`
@@ -1486,6 +1722,48 @@ mod tests {
         }
         doc.push_str("</DirectB2SData>");
         doc.into_bytes()
+    }
+
+    /// Albator's frame: artwork above, a red outlined box below with a black
+    /// inside and the game's logo drawn in it (bright letters, a thin line).
+    fn albator_like() -> image::DynamicImage {
+        let img = ImageBuffer::from_fn(400, 225, |x, y| {
+            let outline = (12..=388).contains(&x)
+                && (127..=220).contains(&y)
+                && (x <= 14 || x >= 386 || y <= 129 || y >= 218);
+            let inside = (15..386).contains(&x) && (130..218).contains(&y);
+            if outline {
+                Rgba([230, 20, 25, 255])
+            } else if inside {
+                let letters = (60..330).contains(&x) && (145..185).contains(&y) && (x / 9) % 3 != 0;
+                let rule = (80..170).contains(&x) && y == 196;
+                if letters {
+                    Rgba([250, 160, 20, 255])
+                } else if rule {
+                    Rgba([220, 140, 30, 255])
+                } else {
+                    Rgba([4, 4, 6, 255])
+                }
+            } else {
+                // textured artwork (space, characters)
+                let v = ((x * 131 + y * 71 + x * y) % 97) as u8 + 30;
+                Rgba([v / 2, v / 2, v, 255])
+            }
+        });
+        image::DynamicImage::ImageRgba8(img)
+    }
+
+    #[test]
+    fn a_box_with_the_logo_inside_is_the_screen_area() {
+        let doc = document(Some(&albator_like()), false);
+        let Analysis::Missing(rect) = analyze(&doc, Screen::Unknown).unwrap() else {
+            panic!("no DMD area found");
+        };
+        // 4:1 in the middle of the box's black inside (371x88), not a gap
+        // beside the logo
+        assert!(rect.w >= 320 && rect.h >= 80, "{rect:?}");
+        assert!(rect.x >= 15 && rect.x + rect.w <= 386, "{rect:?}");
+        assert!(rect.y >= 130 && rect.y + rect.h <= 218, "{rect:?}");
     }
 
     #[test]
@@ -2077,6 +2355,57 @@ mod tests {
                 });
             }
         });
+    }
+
+    #[test]
+    fn originals_left_in_the_legacy_folder_are_taken_back() {
+        let tables = tempfile::tempdir().unwrap();
+        let backups = tempfile::tempdir().unwrap();
+        let legacy = tempfile::tempdir().unwrap();
+        let orig = document(Some(&frame(1012, 309, (35, 37, 938, 234))), false);
+        let file = tables.path().join("Game.directb2s");
+        let ours = insert_element(
+            &orig,
+            &DmdRect {
+                x: 1,
+                y: 2,
+                w: 40,
+                h: 10,
+            }
+            .element(),
+        )
+        .unwrap();
+        std::fs::write(&file, &ours).unwrap();
+
+        // under the same <hash>/<name>.orig
+        let rel = backup_path(backups.path(), &file)
+            .strip_prefix(backups.path())
+            .unwrap()
+            .to_path_buf();
+        std::fs::create_dir_all(legacy.path().join(rel.parent().unwrap())).unwrap();
+        std::fs::write(legacy.path().join(&rel), &orig).unwrap();
+        assert!(adopt_legacy_backup(&file, backups.path(), legacy.path()));
+        let backup = backup_path(backups.path(), &file);
+        assert_eq!(std::fs::read(&backup).unwrap(), orig);
+        assert!(!legacy.path().join(&rel).exists());
+        // now PinReady's own file again: redone from the original
+        let status = fix_file(&file, backups.path(), Screen::Unknown, GEN).unwrap();
+        assert_eq!(status, status::APPLIED);
+        assert_ne!(std::fs::read(&file).unwrap(), ours);
+
+        // under another hash (the tables folder moved): found by content
+        std::fs::remove_file(&backup).unwrap();
+        std::fs::write(&file, &ours).unwrap();
+        let other = legacy.path().join("0123456789ab");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("Game.directb2s.orig"), b"not this one").unwrap();
+        let elsewhere = legacy.path().join("ba9876543210");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join("Game.directb2s.orig"), &orig).unwrap();
+        assert!(adopt_legacy_backup(&file, backups.path(), legacy.path()));
+        assert_eq!(std::fs::read(&backup).unwrap(), orig);
+        // nothing more to take
+        assert!(!adopt_legacy_backup(&file, backups.path(), legacy.path()));
     }
 
     #[test]

@@ -669,6 +669,16 @@ fn collect_b2s_jobs(
         log::debug!("b2s_dmd: disabled — skipping");
         return Vec::new();
     }
+    // A new revision of the check looks at every file once more: the boxes
+    // with the game's logo inside, and the originals taken back from the
+    // first version's folder (see `b2s_dmd::adopt_legacy_backup`)
+    const B2S_DMD_REVISION: &str = "2";
+    if db.get_config("b2s_dmd_revision").as_deref() != Some(B2S_DMD_REVISION) {
+        if let Err(e) = db.clear_b2s_dmd() {
+            log::error!("clear_b2s_dmd failed: {e}");
+        }
+        let _ = db.set_config("b2s_dmd_revision", B2S_DMD_REVISION);
+    }
     let cached = db.get_b2s_dmd_mtimes();
     let mut jobs = Vec::new();
     for table in tables {
@@ -1107,6 +1117,7 @@ impl App {
             .parent()
             .map(|p| p.join("b2s-backup"))
             .unwrap_or_else(|| std::path::PathBuf::from("b2s-backup"));
+        let legacy_root = crate::b2s_dmd::legacy_backup_root();
         let (tx, rx) = crossbeam_channel::unbounded();
         let workers = worker_count().min(jobs.len());
         // the note drawn in the frames made for games with no DMD image, in the
@@ -1124,6 +1135,7 @@ impl App {
             let job_rx: crossbeam_channel::Receiver<(std::path::PathBuf, String)> = job_rx.clone();
             let tx = tx.clone();
             let backup_root = backup_root.clone();
+            let legacy_root = legacy_root.clone();
             let note = note.clone();
             let remaining = remaining.clone();
             std::thread::Builder::new()
@@ -1131,6 +1143,10 @@ impl App {
                 .spawn(move || {
                     for (b2s, rel_path) in job_rx.iter() {
                         let screen = crate::b2s_dmd::screen_for_table(&b2s.with_extension("vpx"));
+                        // an original kept by the first version, elsewhere
+                        if let Some(legacy) = &legacy_root {
+                            crate::b2s_dmd::adopt_legacy_backup(&b2s, &backup_root, legacy);
+                        }
                         let status = match crate::b2s_dmd::fix_file(
                             &b2s,
                             &backup_root,
