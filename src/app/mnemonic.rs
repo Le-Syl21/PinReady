@@ -15,6 +15,7 @@
 //! brackets after it, as Windows does: "設定 (C)".
 
 /// One frame's mnemonics on one screen.
+#[derive(Clone, Default)]
 pub struct Mnemonics {
     used: Vec<char>,
     /// Letters (A-Z) and digits pressed with Alt this frame.
@@ -135,6 +136,119 @@ impl Mnemonics {
     pub fn digit(&self, d: u32) -> bool {
         char::from_digit(d, 10).is_some_and(|c| self.pressed.contains(&c))
     }
+}
+
+/// Where the screen's mnemonics are kept for the pages drawn inside it (see
+/// [`Mnemonics::share`]), so a page's buttons get letters without the
+/// `Mnemonics` being passed down through every page function.
+fn shared_id() -> egui::Id {
+    egui::Id::unique("pinready_shared_mnemonics")
+}
+
+impl Mnemonics {
+    /// Hand what is left of this frame's letters to the page drawn next:
+    /// [`button`] picks from them.
+    pub fn share(self, ctx: &egui::Context) {
+        ctx.data_mut(|d| d.insert_temp(shared_id(), self));
+    }
+
+    /// Stop sharing (the page is drawn).
+    pub fn unshare(ctx: &egui::Context) {
+        ctx.data_mut(|d| d.remove::<Mnemonics>(shared_id()));
+    }
+}
+
+/// A button with an Alt letter, for the pages of the configuration: true
+/// when it is clicked or its Alt + letter is pressed. `english` gives a
+/// letter to a label with no Latin one; `hint` is its tooltip (the Alt
+/// shortcut is added to it); `primary` draws it as the page's main action.
+/// Without a shared [`Mnemonics`] (see [`Mnemonics::share`]) it has no letter.
+pub fn button(
+    ui: &mut egui::Ui,
+    text: &str,
+    english: &str,
+    hint: &str,
+    enabled: bool,
+    primary: bool,
+) -> bool {
+    let ctx = ui.ctx().clone();
+    let shared: Option<Mnemonics> = ctx.data_mut(|d| d.get_temp(shared_id()));
+    let (m, hit) = match shared {
+        Some(mut mn) => {
+            let m = mn.pick(text, english);
+            let hit = enabled && mn.hit(&m);
+            ctx.data_mut(|d| d.insert_temp(shared_id(), mn));
+            (m, hit)
+        }
+        None => (
+            Mnemonic {
+                text: text.to_string(),
+                underline: None,
+                key: None,
+            },
+            false,
+        ),
+    };
+    let p = super::theme::pal(&ctx);
+    let widget = if primary {
+        let text = m.widget_text(ui, super::theme::primary_fg(&p, enabled), None);
+        super::theme::primary_button_text(text, &p, enabled)
+    } else {
+        egui::Button::new(m.widget_text(ui, ui.visuals().text_color(), None))
+    };
+    let mut r = ui.add_enabled(enabled, widget);
+    let tip = match (hint.is_empty(), m.hint()) {
+        (false, Some(alt)) => format!("{hint} ({alt})"),
+        (false, None) => hint.to_string(),
+        (true, Some(alt)) => alt,
+        (true, None) => String::new(),
+    };
+    if !tip.is_empty() {
+        r = r.on_hover_text(tip);
+    }
+    r.clicked() || hit
+}
+
+/// Whether the keyboard is in use (a key pressed since the pointer last
+/// moved): then the widget with the keyboard focus gets a ring that can be
+/// seen from a distance. egui only shows the focus with its "pressed" look,
+/// too faint on a cabinet playfield.
+pub fn paint_focus_ring(ctx: &egui::Context, color: egui::Color32) {
+    let id = egui::Id::unique("pinready_keyboard_in_use");
+    let (keyed, pointed) = ctx.input(|i| {
+        (
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { pressed: true, .. })),
+            i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed(),
+        )
+    });
+    let mut in_use = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    if keyed {
+        in_use = true;
+    } else if pointed {
+        in_use = false;
+    }
+    ctx.data_mut(|d| d.insert_temp(id, in_use));
+    if !in_use {
+        return;
+    }
+    let Some(focused) = ctx.memory(|m| m.focused()) else {
+        return;
+    };
+    let Some(r) = ctx.read_response(focused) else {
+        return;
+    };
+    let painter = ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Foreground,
+        egui::Id::unique("pinready_focus_ring"),
+    ));
+    painter.rect_stroke(
+        r.rect.expand(3.0),
+        5.0,
+        egui::Stroke::new(3.0, color),
+        egui::StrokeKind::Outside,
+    );
 }
 
 impl Mnemonic {

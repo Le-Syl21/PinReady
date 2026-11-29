@@ -247,11 +247,14 @@ impl App {
                     } else {
                         "[Play]"
                     };
-                    if ui
-                        .button(music_label)
-                        .on_hover_text(t!("audio_test_music_btn_hint"))
-                        .clicked()
-                    {
+                    if super::mnemonic::button(
+                        ui,
+                        music_label,
+                        music_label,
+                        &t!("audio_test_music_btn_hint"),
+                        true,
+                        false,
+                    ) {
                         self.audio.music_looping = !self.audio.music_looping;
                         if let Some(tx) = &self.audio_cmd_tx {
                             if self.audio.music_looping {

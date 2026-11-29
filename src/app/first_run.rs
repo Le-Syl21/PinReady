@@ -69,6 +69,8 @@ impl App {
             return false;
         }
 
+        // Alt + letter for the two buttons: no mouse on many cabinets
+        super::mnemonic::Mnemonics::begin(&ctx).share(&ctx);
         let release = self.pinready_latest_release.clone();
         let mut carry_on = false;
         let mut update = false;
@@ -107,14 +109,18 @@ impl App {
                             ui.add_space(16.0);
                             let label = t!("pinready_update_button", tag = release.tag.as_str())
                                 .to_string();
-                            if ui.button(egui::RichText::new(label).strong()).clicked() {
+                            if super::mnemonic::button(ui, &label, "Update", "", true, true) {
                                 update = true;
                             }
                             ui.add_space(6.0);
-                            if ui
-                                .button(t!("first_run_update_later").to_string())
-                                .clicked()
-                            {
+                            if super::mnemonic::button(
+                                ui,
+                                &t!("first_run_update_later"),
+                                &t!("first_run_update_later", locale = "en"),
+                                "",
+                                true,
+                                false,
+                            ) {
                                 carry_on = true;
                             }
                             if let Some(err) = self.pinready_update_error.clone() {
@@ -154,6 +160,8 @@ impl App {
                 }
             });
         });
+        super::mnemonic::Mnemonics::unshare(&ctx);
+        super::mnemonic::paint_focus_ring(&ctx, theme::pal(&ctx).accent);
         if update && let Some(release) = release {
             self.start_pinready_download(&release);
         }

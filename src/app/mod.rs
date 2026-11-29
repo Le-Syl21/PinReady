@@ -2845,6 +2845,9 @@ impl eframe::App for App {
                 });
             });
 
+        // The letters left after the footer's go to the page's buttons
+        mn.share(ui.ctx());
+
         // Main content — zero right/bottom inner+outer margins and no stroke
         // so the scrollbar sits flush against the window edge.
         egui::CentralPanel::default()
@@ -2898,6 +2901,9 @@ impl eframe::App for App {
                             });
                     });
             });
+        mnemonic::Mnemonics::unshare(ui.ctx());
+        // Tab and Shift+Tab go through every control of the page; show where
+        mnemonic::paint_focus_ring(ui.ctx(), p.accent);
     }
 }
 

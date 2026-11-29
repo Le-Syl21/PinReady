@@ -132,11 +132,14 @@ impl App {
                                     to = release.tag.as_str()
                                 )
                             };
-                            if ui
-                                .button(label)
-                                .on_hover_text(t!("screens_vpx_install_button_hint"))
-                                .clicked()
-                            {
+                            if super::mnemonic::button(
+                                ui,
+                                &label,
+                                "Install",
+                                &t!("screens_vpx_install_button_hint"),
+                                true,
+                                false,
+                            ) {
                                 self.start_vpx_download(&release);
                             }
                         }
@@ -158,14 +161,17 @@ impl App {
                                 egui::TextEdit::singleline(&mut self.vpx_install_dir)
                                     .desired_width(400.0),
                             );
-                            if ui
-                                .button(t!("vpx_browse"))
-                                .on_hover_text(t!("screens_vpx_browse_dir_hint"))
-                                .clicked()
-                                && let Some(path) = rfd::FileDialog::new()
-                                    .set_title(t!("vpx_install_dir_picker"))
-                                    .set_directory(&self.vpx_install_dir)
-                                    .pick_folder()
+                            if super::mnemonic::button(
+                                ui,
+                                &t!("vpx_browse"),
+                                &t!("vpx_browse", locale = "en"),
+                                &t!("screens_vpx_browse_dir_hint"),
+                                true,
+                                false,
+                            ) && let Some(path) = rfd::FileDialog::new()
+                                .set_title(t!("vpx_install_dir_picker"))
+                                .set_directory(&self.vpx_install_dir)
+                                .pick_folder()
                             {
                                 self.vpx_install_dir = path.display().to_string();
                             }
@@ -189,11 +195,14 @@ impl App {
                                     .desired_width(400.0),
                             )
                             .on_hover_text(t!("screens_vpx_exe_hint"));
-                            if ui
-                                .button(t!("vpx_browse"))
-                                .on_hover_text(t!("screens_vpx_browse_exe_hint"))
-                                .clicked()
-                            {
+                            if super::mnemonic::button(
+                                ui,
+                                &t!("vpx_browse"),
+                                &t!("vpx_browse", locale = "en"),
+                                &t!("screens_vpx_browse_exe_hint"),
+                                true,
+                                false,
+                            ) {
                                 // On macOS, .app bundles are directories — use pick_folder
                                 // as fallback so users can select them.
                                 let picked = if cfg!(target_os = "macos") {

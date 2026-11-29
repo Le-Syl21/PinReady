@@ -756,11 +756,14 @@ fn pick_dir_row(
         if ui.text_edit_singleline(value).changed() {
             changed = true;
         }
-        if ui
-            .button(t!("tables_browse"))
-            .on_hover_text(t!("tables_dir_browse_hint"))
-            .clicked()
-        {
+        if super::mnemonic::button(
+            ui,
+            &t!("tables_browse"),
+            &t!("tables_browse", locale = "en"),
+            &t!("tables_dir_browse_hint"),
+            true,
+            false,
+        ) {
             let mut dialog = rfd::FileDialog::new().set_title(picker_title);
             let current = std::path::Path::new(value.trim());
             if current.is_dir() {

@@ -83,7 +83,6 @@ impl App {
                 // bails out entirely. (Escape is a mappable key, not a skip.)
                 ui.horizontal(|ui| {
                     if !self.auto_map_active {
-                        let p = theme::pal(ui.ctx());
                         for (device, label, hint) in [
                             (
                                 AutoMapDevice::Keyboard,
@@ -96,11 +95,11 @@ impl App {
                                 t!("inputs_auto_map_joystick_hint"),
                             ),
                         ] {
-                            if ui
-                                .add(theme::primary_button(label, &p, true))
-                                .on_hover_text(hint)
-                                .clicked()
-                            {
+                            let english = match device {
+                                AutoMapDevice::Keyboard => "Keyboard",
+                                AutoMapDevice::Joystick => "Joystick",
+                            };
+                            if super::mnemonic::button(ui, &label, english, &hint, true, true) {
                                 self.auto_map_active = true;
                                 self.auto_map_device = device;
                                 if !self.actions.is_empty() {
@@ -113,11 +112,14 @@ impl App {
                             theme::pal(ui.ctx()).warning,
                             t!("inputs_auto_map_running"),
                         );
-                        if ui
-                            .button(t!("inputs_auto_map_skip"))
-                            .on_hover_text(t!("inputs_auto_map_skip_hint"))
-                            .clicked()
-                        {
+                        if super::mnemonic::button(
+                            ui,
+                            &t!("inputs_auto_map_skip"),
+                            &t!("inputs_auto_map_skip", locale = "en"),
+                            &t!("inputs_auto_map_skip_hint"),
+                            true,
+                            false,
+                        ) {
                             // Skipped = this pass's column left empty, then on to
                             // the next action. A key pass also drops the VPX
                             // default key; the other column is never touched.
@@ -134,11 +136,14 @@ impl App {
                             }
                             self.advance_capture_or_finish();
                         }
-                        if ui
-                            .button(t!("inputs_auto_map_cancel"))
-                            .on_hover_text(t!("inputs_auto_map_cancel_hint"))
-                            .clicked()
-                        {
+                        if super::mnemonic::button(
+                            ui,
+                            &t!("inputs_auto_map_cancel"),
+                            &t!("inputs_auto_map_cancel", locale = "en"),
+                            &t!("inputs_auto_map_cancel_hint"),
+                            true,
+                            false,
+                        ) {
                             self.auto_map_active = false;
                             self.capture_state = CaptureState::Idle;
                         }

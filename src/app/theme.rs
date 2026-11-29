@@ -388,24 +388,8 @@ pub fn dmd_wordmark(ui: &mut egui::Ui, pitch: f32) -> egui::Response {
 
 // ── Buttons ─────────────────────────────────────────────────────────
 
-/// The screen's main action: accent fill, dark text.
-pub fn primary_button(
-    text: impl Into<String>,
-    p: &Palette,
-    enabled: bool,
-) -> egui::Button<'static> {
-    let (fill, fg) = if enabled {
-        (p.accent, p.on_accent)
-    } else {
-        (p.raised, p.text_faint)
-    };
-    egui::Button::new(egui::RichText::new(text.into()).color(fg).strong())
-        .fill(fill)
-        .stroke(Stroke::NONE)
-        .min_size(vec2(112.0, 30.0))
-}
-
-/// [`primary_button`] for an already laid-out label (an underlined mnemonic).
+/// The screen's main action (accent fill, dark text), for an already laid-out
+/// label (an underlined mnemonic).
 pub fn primary_button_text(
     text: egui::WidgetText,
     p: &Palette,
@@ -418,7 +402,7 @@ pub fn primary_button_text(
         .min_size(vec2(112.0, 30.0))
 }
 
-/// Text colour of [`primary_button`].
+/// Text colour of [`primary_button_text`].
 pub fn primary_fg(p: &Palette, enabled: bool) -> Color32 {
     if enabled { p.on_accent } else { p.text_faint }
 }

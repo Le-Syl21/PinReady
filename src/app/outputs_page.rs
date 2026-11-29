@@ -395,23 +395,26 @@ impl App {
             } else {
                 t!("outputs_discover_scan")
             };
-            if ui
-                .add_enabled(can_start, egui::Button::new(scan_label))
-                .on_hover_text(t!("outputs_discover_scan_hint"))
-                .clicked()
-            {
+            if super::mnemonic::button(
+                ui,
+                &scan_label,
+                "Scan",
+                &t!("outputs_discover_scan_hint"),
+                can_start,
+                false,
+            ) {
                 self.output_discovery.scan_hardware();
             }
 
             // Simulator is always available as a safe fallback for UX testing.
-            if ui
-                .add_enabled(
-                    can_start,
-                    egui::Button::new(t!("outputs_discover_start_simulator")),
-                )
-                .on_hover_text(t!("outputs_discover_simulator_hint"))
-                .clicked()
-            {
+            if super::mnemonic::button(
+                ui,
+                &t!("outputs_discover_start_simulator"),
+                &t!("outputs_discover_start_simulator", locale = "en"),
+                &t!("outputs_discover_simulator_hint"),
+                can_start,
+                false,
+            ) {
                 let board: Box<dyn OutputBoard> =
                     Box::new(outputs_hid::Simulator::new(SIMULATOR_DEFAULT_OUTPUTS));
                 self.output_discovery.start(board);
@@ -734,11 +737,14 @@ impl App {
                         .push(egui::OutputCommand::CopyText(summary.clone()))
                 });
             }
-            if ui
-                .button(t!("outputs_discover_end_session"))
-                .on_hover_text(t!("outputs_discover_end_session_hint"))
-                .clicked()
-            {
+            if super::mnemonic::button(
+                ui,
+                &t!("outputs_discover_end_session"),
+                &t!("outputs_discover_end_session", locale = "en"),
+                &t!("outputs_discover_end_session_hint"),
+                true,
+                false,
+            ) {
                 self.output_discovery.stop_session();
                 self.output_discovery = crate::outputs_hid::DiscoveryState::default();
             }
