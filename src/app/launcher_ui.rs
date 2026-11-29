@@ -167,8 +167,13 @@ impl App {
         }
         // The DMD wordmark when the row has room for it (a rotated
         // playfield is narrow, the search field matters more).
-        if hrow_w > 900.0 {
-            theme::dmd_wordmark(&mut left, (h_size * 0.17).max(2.0));
+        // With two rows it is centred on the first one instead, drawn once the
+        // side groups are placed.
+        let logo_pitch = (h_size * 0.17).max(2.0);
+        let logo_size = theme::dmd_size("PINREADY", logo_pitch);
+        let show_logo = hrow_w > 900.0 || two_rows;
+        if show_logo && !two_rows {
+            theme::dmd_wordmark(&mut left, logo_pitch);
             left.add_space(12.0);
         }
         // Toolbar toggles (theme + rotation + info). The version string
@@ -176,23 +181,10 @@ impl App {
         // now lives inside the About window opened by the info icon.
         self.toolbar_toggles(&ctx, &mut left, h_size);
         left.add_space(16.0);
-        // Rebuild button: single click, flushes backglass +
-        // vbs_patches caches and re-scans from scratch. The
-        // mtime-invalidation inside `scan_tables` already
-        // handles "new tables" and "source file changed"
-        // cases transparently on every scan.
-        let m = mn.pick(
-            &t!("launcher_rebuild"),
-            &t!("launcher_rebuild", locale = "en"),
-        );
-        let r = m.tooltip(left.add(header_button(m_text(&m, &left))));
-        if r.clicked() || mn.hit(&m) {
-            log::info!("Rebuild: flushing backglass + vbs_patches caches, full re-scan");
-            self.start_rebuild();
-        }
 
-        // Sort and view go on the second row with the search when there are
-        // two rows. Their width is measured either way, so that the choice
+        // Sort, view, Rebuild and the updates go on the second row with the
+        // search when there are two rows (the first keeps the toolbar, the
+        // centred wordmark, Keyboard, Configuration and Quit). Their width is measured either way, so that the choice
         // of one or two rows does not depend on where they were drawn.
         let mut second = ui.new_child(
             egui::UiBuilder::new()
@@ -232,6 +224,21 @@ impl App {
                 .set_config("launcher_layout", self.launcher_layout.key());
         }
 
+        // Rebuild button: single click, flushes backglass +
+        // vbs_patches caches and re-scans from scratch. The
+        // mtime-invalidation inside `scan_tables` already
+        // handles "new tables" and "source file changed"
+        // cases transparently on every scan.
+        let m = mn.pick(
+            &t!("launcher_rebuild"),
+            &t!("launcher_rebuild", locale = "en"),
+        );
+        let r = m.tooltip(sv.add(header_button(m_text(&m, sv))));
+        if r.clicked() || mn.hit(&m) {
+            log::info!("Rebuild: flushing backglass + vbs_patches caches, full re-scan");
+            self.start_rebuild();
+        }
+
         // Update counter — surfaces tables flagged `update_available` by the
         // catalog worker. The per-card badge is the primary affordance.
         // Update buttons/progress used to live in this row, but any
@@ -240,13 +247,23 @@ impl App {
         // banners below the header, see `render_update_banners`.
         // A button, Alt+U without a mouse: it goes to the next table that has
         // an update, so a cabinet can find them.
-        let sv_end = sv.min_rect().right().max(sv_start);
-        let sv_w = sv_end - sv_start + sv.spacing().item_spacing.x;
         let updates = self.tables.iter().filter(|t| t.update_available).count();
         if updates > 0 {
-            let m = mn.pick(&format!("↑ {updates}"), "Updates");
-            let r = left
-                .add(header_button(m.widget_text(&left, p.info, Some(h_size))))
+            let n = updates.to_string();
+            let (label, english) = if updates == 1 {
+                (
+                    t!("launcher_updates_one", n = n),
+                    t!("launcher_updates_one", n = n, locale = "en"),
+                )
+            } else {
+                (
+                    t!("launcher_updates_many", n = n),
+                    t!("launcher_updates_many", n = n, locale = "en"),
+                )
+            };
+            let m = mn.pick(&format!("↑ {label}"), &english);
+            let r = sv
+                .add(header_button(m.widget_text(sv, p.info, Some(h_size))))
                 .on_hover_text(format!(
                     "{}{}",
                     t!("launcher_updates_next"),
@@ -256,6 +273,8 @@ impl App {
                 self.select_next_update();
             }
         }
+        let sv_end = sv.min_rect().right().max(sv_start);
+        let sv_w = sv_end - sv_start + sv.spacing().item_spacing.x;
         let left_end = left.min_rect().right();
 
         let mut right = ui.new_child(
@@ -313,6 +332,17 @@ impl App {
             self.toggle_vkbd();
         }
         let right_start = right.min_rect().left();
+        if show_header && show_logo && two_rows {
+            let logo_rect = egui::Rect::from_center_size(
+                egui::pos2(row_rect.center().x, row_rect.center().y),
+                logo_size,
+            );
+            // only between the side groups, never over them (narrow window)
+            if logo_rect.left() > left_end + 12.0 && logo_rect.right() < right_start - 12.0 {
+                let mut logo = ui.new_child(egui::UiBuilder::new().max_rect(logo_rect));
+                theme::dmd_wordmark(&mut logo, logo_pitch);
+            }
+        }
 
         // Search: a magnifier and a field that grows with what is typed (or
         // with the hint while empty), between a minimum and a maximum, and
@@ -338,7 +368,14 @@ impl App {
         // A field narrower than this reads badly: below it, second row.
         let comfortable = h_size * 12.0;
         let first_row_w = (left_end - row_rect.left()) + (row_rect.right() - right_start);
-        let buttons_w = first_row_w + if two_rows { sv_w } else { 0.0 };
+        // The wordmark is on the left of a single row, so in `first_row_w`;
+        // centred with two rows, it is added so both measures agree
+        let buttons_w = first_row_w
+            + if two_rows {
+                sv_w + if show_logo { logo_size.x + 12.0 } else { 0.0 }
+            } else {
+                0.0
+            };
         let want_two = buttons_w + 2.0 * gap + icon_w + comfortable > hrow_w;
         if want_two != two_rows {
             ui.ctx().data_mut(|d| d.insert_temp(two_rows_id, want_two));
