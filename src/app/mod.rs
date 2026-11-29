@@ -536,6 +536,10 @@ pub struct App {
     tables: Vec<TableEntry>,
     table_filter: String,
     table_filter_lower: String, // cached lowercase version of table_filter
+    /// The on-screen keyboard of the search, when open.
+    vkbd: Option<vkbd::VirtualKeyboard>,
+    /// Watches for a short tap on Left Alt (opens the on-screen keyboard).
+    alt_tap: vkbd::AltTap,
     selected_table: usize,
     /// How the launcher orders the tables (persisted in the config).
     sort_mode: launcher::SortMode,
@@ -1086,6 +1090,8 @@ impl App {
             tables: Vec::new(),
             table_filter: String::new(),
             table_filter_lower: String::new(),
+            vkbd: None,
+            alt_tap: vkbd::AltTap::default(),
             selected_table: 0,
             video_last_idx: None,
             video_due_at: None,
@@ -2236,6 +2242,7 @@ mod threed_page;
 pub(crate) mod tile_fit;
 mod tile_shape;
 mod tilt_page;
+mod vkbd;
 mod vpinplay_link;
 pub(crate) mod wheels;
 

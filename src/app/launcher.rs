@@ -2498,6 +2498,7 @@ impl App {
             "Start",
             "LaunchBall",
             "ExitGame",
+            "Lockbar",
         ];
         for action in &self.actions {
             if !NAV_ACTIONS.contains(&action.setting_id) {
@@ -2707,7 +2708,31 @@ impl App {
         ctx: &egui::Context,
     ) -> bool {
         use launcher_input::LauncherAction;
+        // While the on-screen keyboard is open, the buttons drive it.
+        if let Some(kb) = self.vkbd.as_mut() {
+            match action {
+                LauncherAction::PrevCard => kb.left(),
+                LauncherAction::NextCard => kb.right(),
+                LauncherAction::PrevRow => kb.up(),
+                LauncherAction::NextRow => kb.down(),
+                LauncherAction::Launch => {
+                    let key = kb.key();
+                    self.vkbd_press(key);
+                    return false;
+                }
+                LauncherAction::Cancel | LauncherAction::ToggleKeyboard => {
+                    self.vkbd = None;
+                    return false;
+                }
+                _ => return false,
+            }
+            return true;
+        }
         match action {
+            LauncherAction::ToggleKeyboard => {
+                self.vkbd = Some(super::vkbd::VirtualKeyboard::new());
+                false
+            }
             LauncherAction::PrevCard
             | LauncherAction::NextCard
             | LauncherAction::PrevRow
@@ -2792,6 +2817,42 @@ impl App {
                 }
                 false
             }
+        }
+    }
+
+    /// Press a key of the on-screen keyboard.
+    pub(super) fn vkbd_press(&mut self, key: super::vkbd::Key) {
+        use super::vkbd::Outcome;
+        match super::vkbd::press(key, &mut self.table_filter) {
+            Outcome::Edited => self.search_edited(),
+            Outcome::Nothing => {}
+            Outcome::Close => self.vkbd = None,
+        }
+    }
+
+    /// The search text changed: keep its lowercase copy, and move the
+    /// selection to the first match unless the selected table still
+    /// matches (so Enter launches a table that is actually shown, and
+    /// refining a search does not lose the place).
+    pub(super) fn search_edited(&mut self) {
+        self.table_filter_lower = self.table_filter.to_lowercase();
+        if self.table_filter_lower.is_empty() {
+            return;
+        }
+        let f = self.table_filter_lower.as_str();
+        let current_matches = self
+            .tables
+            .get(self.selected_table)
+            .map(|t| t.name.to_lowercase().contains(f))
+            .unwrap_or(false);
+        if !current_matches
+            && let Some(idx) = self
+                .tables
+                .iter()
+                .position(|t| t.name.to_lowercase().contains(f))
+        {
+            self.selected_table = idx;
+            self.scroll_to_selected = true;
         }
     }
 

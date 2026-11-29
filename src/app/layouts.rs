@@ -175,7 +175,7 @@ impl App {
                     )
                 })
         });
-        if input || self.idle_last_sel != Some(self.selected_table) {
+        if input || self.vkbd.is_some() || self.idle_last_sel != Some(self.selected_table) {
             self.idle_last_sel = Some(self.selected_table);
             self.idle_active_at = now;
         }

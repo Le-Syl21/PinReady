@@ -33,6 +33,8 @@ pub enum LauncherAction {
     AdjustRating(i8),
     /// Switch to the next way of sorting the tables.
     CycleSort,
+    /// Open or close the on-screen keyboard of the search.
+    ToggleKeyboard,
 }
 
 impl LauncherAction {
@@ -56,6 +58,9 @@ impl LauncherAction {
             "LeftStagedFlipper" => Some(Self::AdjustRating(-5)),
             "RightStagedFlipper" => Some(Self::AdjustRating(5)),
             "ExitGame" => Some(Self::Cancel),
+            // The Lockbar (Fire) button opens the on-screen keyboard: a
+            // cabinet has no keyboard to type a search with.
+            "Lockbar" => Some(Self::ToggleKeyboard),
             _ => None,
         }
     }
@@ -177,6 +182,10 @@ mod tests {
         assert_eq!(
             LauncherAction::from_vpx_action("ExitGame"),
             Some(LauncherAction::Cancel)
+        );
+        assert_eq!(
+            LauncherAction::from_vpx_action("Lockbar"),
+            Some(LauncherAction::ToggleKeyboard)
         );
         assert_eq!(LauncherAction::from_vpx_action("Tilt"), None);
     }

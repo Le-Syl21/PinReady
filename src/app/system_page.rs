@@ -184,6 +184,7 @@ impl App {
                             ("system_keys_start", "system_keys_start_do"),
                             ("system_keys_ball", "system_keys_ball_do"),
                             ("system_keys_extraball", "system_keys_extraball_do"),
+                            ("system_keys_keyboard", "system_keys_keyboard_do"),
                         ] {
                             ui.label(egui::RichText::new(t!(keys)).strong());
                             ui.label(t!(what));

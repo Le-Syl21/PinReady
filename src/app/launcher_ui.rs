@@ -31,6 +31,18 @@ impl App {
         egui_extras::install_image_loaders(ui.ctx());
         // Alt + underlined letter presses the header buttons (no mouse on
         // many cabinets); taken out of the input before navigation and search.
+        // On a cabinet a short tap on Left Alt (the key keyboard encoders
+        // send for the Lockbar button) opens the on-screen keyboard. Looked
+        // at before the mnemonics take Alt + letter out of the input.
+        let cabinet = self.view_mode == 1 || !self.rotation.is_none();
+        let alt_tapped = ui.input(|i| self.alt_tap.feed(&i.events, std::time::Instant::now()));
+        if alt_tapped
+            && cabinet
+            && !self.vpx_running.load(Ordering::Relaxed)
+            && !self.launcher_input_suppressed()
+        {
+            self.toggle_vkbd();
+        }
         let mut mn = super::mnemonic::Mnemonics::begin(ui.ctx());
 
         // About window: painted on top of everything when open.
@@ -260,6 +272,11 @@ impl App {
             &t!("launcher_config", locale = "en"),
         );
         let m_quit = mn.pick(&t!("launcher_quit"), &t!("launcher_quit", locale = "en"));
+        // after Configuration and Quit, so they keep their letters
+        let m_kbd = mn.pick(
+            &t!("launcher_keyboard"),
+            &t!("launcher_keyboard", locale = "en"),
+        );
         let r = m_quit.tooltip(right.add(header_button(m_text(&m_quit, &right))));
         if r.clicked() || mn.hit(&m_quit) {
             self.quit_launcher(&ctx);
@@ -286,6 +303,14 @@ impl App {
             crate::app::request_mode_switch(AppMode::Wizard);
             Self::close_cover_viewports(&ctx);
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        // On-screen keyboard, for a search without a keyboard (also the
+        // chip in the corner, the Lockbar button, a tap on Left Alt).
+        let r = right
+            .add(header_button(m_text(&m_kbd, &right)))
+            .on_hover_text(self.vkbd_tooltip(&m_kbd));
+        if r.clicked() || mn.hit(&m_kbd) {
+            self.toggle_vkbd();
         }
         let right_start = right.min_rect().left();
 
@@ -415,27 +440,15 @@ impl App {
             }
         }
 
-        // When the filter changes, snap the selection to the
-        // first match so Enter launches a table that's actually
-        // visible in the filtered grid. Skip if the current
-        // selection still satisfies the new filter (lets the
-        // user refine without losing their place).
-        if filter_changed && !self.table_filter_lower.is_empty() {
-            let f = self.table_filter_lower.as_str();
-            let current_matches = self
-                .tables
-                .get(self.selected_table)
-                .map(|t| t.name.to_lowercase().contains(f))
-                .unwrap_or(false);
-            if !current_matches
-                && let Some(idx) = self
-                    .tables
-                    .iter()
-                    .position(|t| t.name.to_lowercase().contains(f))
-            {
-                self.selected_table = idx;
-                self.scroll_to_selected = true;
-            }
+        // When the filter changes, snap the selection to the first match
+        // (see `search_edited`).
+        if filter_changed {
+            self.search_edited();
+        }
+
+        // The on-screen keyboard and the chip that opens it.
+        if !self.vpx_running.load(Ordering::Relaxed) {
+            self.render_vkbd(&ctx, ground, h_size, &m_kbd);
         }
 
         if show_header {
