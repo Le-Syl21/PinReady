@@ -60,6 +60,20 @@ one 25 ms knock:  θ_max ≈ ΔV / √(g·L)          (≈ 5.5 m/s² for 4°;
                   the cabinet's spring raises it to ≈ 9.5 m/s²)";
 
 impl App {
+    /// The visual nudge follows the display mode chosen on the first page
+    /// (none in cabinet mode: the cabinet really moves, shaking the picture
+    /// too would double it; VPX's 100 % otherwise), until the user moves the
+    /// slider themselves. Taken from the mode in memory, not from the ini,
+    /// which does not have it yet on a first run. Only the other mode's
+    /// default is replaced: a value set by hand elsewhere (50 %, 10 %) stays.
+    pub(super) fn sync_visual_nudge(&mut self) {
+        self.tilt.visual_nudge_pct = crate::tilt::visual_nudge_for_mode(
+            self.tilt.visual_nudge_pct,
+            self.view_mode == 1,
+            self.visual_nudge_set,
+        );
+    }
+
     /// Keep the dial's rings in step with the sliders. Placing them runs the
     /// cabinet physics a few dozen times — cheap, but not per-frame cheap.
     fn refresh_tilt_rings(&mut self) {
@@ -71,6 +85,7 @@ impl App {
     }
 
     pub(super) fn render_tilt_page(&mut self, ui: &mut egui::Ui) {
+        self.sync_visual_nudge();
         theme::page_header(ui, &t!("tilt_heading"), Some(&t!("tilt_desc")));
 
         // Request repaint for live accelerometer data
@@ -314,11 +329,15 @@ impl App {
                     ui.label(t!("tilt_visual_label"));
                     help_marker(ui, &t!("tilt_visual_help"));
                 });
-                ui.add_sized(
+                let r = ui.add_sized(
                     [ui.available_width(), 24.0],
                     egui::Slider::new(&mut self.tilt.visual_nudge_pct, 0.0..=200.0)
                         .custom_formatter(|v, _| format!("{v:.0}%")),
                 );
+                if r.changed() && !self.visual_nudge_set {
+                    self.visual_nudge_set = true;
+                    let _ = self.db.set_config(super::KEY_VISUAL_NUDGE_SET, "1");
+                }
             },
         );
 

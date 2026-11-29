@@ -85,9 +85,27 @@ impl TiltConfig {
     pub fn defaults_for(config: &crate::config::VpxConfig) -> Self {
         let cabinet = config.get_i32("Player", "BGSet") == Some(1);
         Self {
-            visual_nudge_pct: if cabinet { 0.0 } else { 100.0 },
+            visual_nudge_pct: visual_nudge_default(cabinet),
             ..Self::default()
         }
+    }
+}
+
+/// The visual nudge for a display mode: none in cabinet mode (the cabinet
+/// really moves), VPX's 100 % otherwise.
+pub fn visual_nudge_default(cabinet: bool) -> f32 {
+    if cabinet { 0.0 } else { 100.0 }
+}
+
+/// The visual nudge to show for the display mode: the user's own choice
+/// stands (`user_set`, or a value that is neither mode's default, set by
+/// hand in the ini or in VPX); otherwise the default of `cabinet`'s mode.
+pub fn visual_nudge_for_mode(current: f32, cabinet: bool, user_set: bool) -> f32 {
+    let other_default = visual_nudge_default(!cabinet);
+    if !user_set && (current - other_default).abs() < 0.5 {
+        visual_nudge_default(cabinet)
+    } else {
+        current
     }
 }
 
@@ -341,6 +359,13 @@ mod tests {
     #[test]
     fn the_plumb_is_on_and_the_picture_still_in_cabinet_mode() {
         assert_eq!(TiltConfig::default().visual_nudge_pct, 100.0, "VPX default");
+        // the page follows the mode chosen on the first page...
+        assert_eq!(visual_nudge_for_mode(100.0, true, false), 0.0);
+        assert_eq!(visual_nudge_for_mode(0.0, false, false), 100.0);
+        // ...but not a value the user chose
+        assert_eq!(visual_nudge_for_mode(100.0, true, true), 100.0);
+        assert_eq!(visual_nudge_for_mode(40.0, true, false), 40.0);
+        assert_eq!(visual_nudge_for_mode(0.0, true, false), 0.0);
         let desktop = TiltConfig::defaults_for(&config_from_str("[Player]\nBGSet = 0\n"));
         assert_eq!(desktop.visual_nudge_pct, 100.0);
         let tilt = TiltConfig::defaults_for(&config_from_str("[Player]\nBGSet = 1\n"));

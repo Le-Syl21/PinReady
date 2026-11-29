@@ -364,6 +364,7 @@ impl App {
     }
 
     pub(super) fn save_tilt(&mut self) {
+        self.sync_visual_nudge();
         self.tilt.save_to_config(&mut self.config);
     }
 

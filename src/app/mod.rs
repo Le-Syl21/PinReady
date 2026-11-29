@@ -13,6 +13,9 @@ use crate::tilt::TiltConfig;
 use crate::updater::{self, ReleaseInfo, UpdateProgress};
 use rust_i18n::t;
 
+/// Config key: the user chose the visual nudge themselves ("1").
+const KEY_VISUAL_NUDGE_SET: &str = "tilt_visual_nudge_set";
+
 /// Application mode
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMode {
@@ -469,6 +472,9 @@ pub struct App {
 
     // Page 3 — Tilt
     tilt: TiltConfig,
+    /// The user moved the visual nudge slider (kept in the DB): their value
+    /// stands, otherwise it follows the display mode (`sync_visual_nudge`).
+    visual_nudge_set: bool,
 
     // Page 4 — Audio
     audio: AudioConfig,
@@ -946,6 +952,7 @@ impl App {
 
         let mut tilt = TiltConfig::defaults_for(&config);
         tilt.load_from_config(&config);
+        let visual_nudge_set = db.get_config(KEY_VISUAL_NUDGE_SET).as_deref() == Some("1");
 
         let mut audio = AudioConfig::default();
         audio.load_from_config(&config);
@@ -1080,6 +1087,7 @@ impl App {
             use_gamepad: false,
             output_discovery: DiscoveryState::default(),
             tilt,
+            visual_nudge_set,
             audio,
             audio_cmd_tx: Some(audio_cmd_tx),
             audio_thread: Some(audio_thread),
@@ -1996,6 +2004,8 @@ impl App {
         }
         self.page = WizardPage::Screens;
         self.tilt = crate::tilt::TiltConfig::defaults_for(&self.config);
+        self.visual_nudge_set = false;
+        let _ = self.db.set_config(KEY_VISUAL_NUDGE_SET, "0");
         self.tables_dir.clear();
         self.merge_src_root.clear();
         self.autostart = false;
