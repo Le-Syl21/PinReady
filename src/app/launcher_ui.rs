@@ -445,7 +445,7 @@ impl App {
         // Full-width update banners (one per pending update). Rendering
         // below the header keeps the button row stable — the header never
         // shifts when an update appears or completes.
-        self.render_update_banners(ui);
+        self.render_update_banners(ui, &mut mn);
 
         // VPX loading overlay — show spinner/progress but don't return, viewports need to render below
         let vpx_loading =
@@ -1573,7 +1573,7 @@ impl App {
     /// (ProgressBar centers by default; the button spans full width via
     /// `add_sized`). Rendering here — below the header, not inside it —
     /// keeps the button row height stable across state transitions.
-    fn render_update_banners(&mut self, ui: &mut egui::Ui) {
+    fn render_update_banners(&mut self, ui: &mut egui::Ui, mn: &mut super::mnemonic::Mnemonics) {
         let has_vpx = self.update_downloading
             || self.vpx_latest_release.is_some()
             || self.update_error.is_some();
@@ -1653,16 +1653,14 @@ impl App {
                 );
             } else if let Some(release) = self.vpx_latest_release.clone() {
                 let label = t!("update_button", tag = release.tag.as_str()).to_string();
+                let m = mn.pick(&label, "Update VPX");
+                let color = theme::pal(ui.ctx()).success;
                 let btn = ui.add_sized(
                     [full_w, bar_h],
-                    egui::Button::new(
-                        egui::RichText::new(label)
-                            .size(text_size)
-                            .strong()
-                            .color(theme::pal(ui.ctx()).success),
-                    ),
+                    egui::Button::new(m.widget_text(ui, color, Some(text_size))),
                 );
-                if btn.clicked() {
+                let btn = m.tooltip(btn);
+                if btn.clicked() || mn.hit(&m) {
                     self.start_vpx_download(&release);
                 }
             }
@@ -1703,16 +1701,14 @@ impl App {
                 );
             } else if let Some(release) = self.pinready_latest_release.clone() {
                 let label = t!("pinready_update_button", tag = release.tag.as_str()).to_string();
+                let m = mn.pick(&label, "Update PinReady");
+                let color = theme::pal(ui.ctx()).info;
                 let btn = ui.add_sized(
                     [full_w, bar_h],
-                    egui::Button::new(
-                        egui::RichText::new(label)
-                            .size(text_size)
-                            .strong()
-                            .color(theme::pal(ui.ctx()).info),
-                    ),
+                    egui::Button::new(m.widget_text(ui, color, Some(text_size))),
                 );
-                if btn.clicked() {
+                let btn = m.tooltip(btn);
+                if btn.clicked() || mn.hit(&m) {
                     self.start_pinready_download(&release);
                 }
             }
@@ -1728,7 +1724,7 @@ impl App {
             if has_vpx || has_pinready {
                 ui.add_space(4.0);
             }
-            self.render_ht_banner(ui, text_size, bar_h, full_w);
+            self.render_ht_banner(ui, mn, text_size, bar_h, full_w);
         }
 
         ui.add_space(4.0);
@@ -1810,7 +1806,14 @@ impl App {
     /// The head-tracking bar itself. No byte progress here: the installer
     /// reports named steps, not a download size, so the running state is a
     /// label rather than a progress bar that would have to lie.
-    fn render_ht_banner(&mut self, ui: &mut egui::Ui, text_size: f32, bar_h: f32, full_w: f32) {
+    fn render_ht_banner(
+        &mut self,
+        ui: &mut egui::Ui,
+        mn: &mut super::mnemonic::Mnemonics,
+        text_size: f32,
+        bar_h: f32,
+        full_w: f32,
+    ) {
         use crate::headtracking_install as ht;
         if self.ht_install_rx.is_some() {
             let txt = self.ht_status_key.map_or_else(
@@ -1835,16 +1838,14 @@ impl App {
                     to = to.as_str()
                 )
                 .to_string();
+                let m = mn.pick(&label, "Update head tracking");
+                let color = theme::pal(ui.ctx()).warning;
                 let btn = ui.add_sized(
                     [full_w, bar_h],
-                    egui::Button::new(
-                        egui::RichText::new(label)
-                            .size(text_size)
-                            .strong()
-                            .color(theme::pal(ui.ctx()).warning),
-                    ),
+                    egui::Button::new(m.widget_text(ui, color, Some(text_size))),
                 );
-                if btn.clicked() {
+                let btn = m.tooltip(btn);
+                if btn.clicked() || mn.hit(&m) {
                     self.ht_error = None;
                     self.ht_done_tag = None;
                     let dir = std::path::PathBuf::from(&self.vpx_install_dir);
