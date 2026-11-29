@@ -385,10 +385,10 @@ pub struct App {
     /// and the turntable's current position (in visible tables).
     launcher_layout: layouts::LauncherLayout,
     carousel_pos: f32,
-    /// Wheel layout: the selection last seen and the last input, for the
-    /// idle fade of the wheel row.
-    wheel_last_sel: Option<usize>,
-    wheel_active_at: std::time::Instant,
+    /// The selection last seen and the last input, for the idle fade of the
+    /// layouts that play the clip behind their tiles (`App::idle_alpha`).
+    idle_last_sel: Option<usize>,
+    idle_active_at: std::time::Instant,
     /// The tables' wheels, and their real backglasses (the arcade's
     /// backboxes).
     wheels: wheels::ArtCache,
@@ -1028,8 +1028,8 @@ impl App {
             tile_shape,
             launcher_layout,
             carousel_pos: 0.0,
-            wheel_last_sel: None,
-            wheel_active_at: std::time::Instant::now(),
+            idle_last_sel: None,
+            idle_active_at: std::time::Instant::now(),
             wheels: wheels::ArtCache::new(wheels::ArtKind::Wheel),
             backglasses: wheels::ArtCache::new(wheels::ArtKind::Backglass),
             playfields: wheels::ArtCache::new(wheels::ArtKind::Playfield),

@@ -256,8 +256,8 @@ impl App {
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
         let info_h = super::launcher_ui::caption_height(rect);
         let view = Rect::from_min_max(rect.min, egui::pos2(rect.right(), rect.bottom() - info_h));
-        let painter = ui.painter_at(view);
-        let info_painter = ui.painter_at(rect);
+        let mut painter = ui.painter_at(view);
+        let mut info_painter = ui.painter_at(rect);
         let ratio = self.tile_shape.ratio();
 
         // the selected card is about half the view's height, never wider
@@ -274,7 +274,18 @@ impl App {
 
         // the room: a dark ground with a glossy floor fading away, or the
         // selected table's clip
-        let behind = self.clip_behind() && self.paint_selected_behind(&painter, view, 110);
+        // (the cards and the name fade out when left alone, and the clip is
+        // then no longer darkened)
+        let alpha = if self.clip_behind() {
+            self.idle_alpha(ui)
+        } else {
+            1.0
+        };
+        let dim = (f32::from(super::layouts::CLIP_DIM) * alpha) as u8;
+        let behind = self.clip_behind() && self.paint_selected_behind(&painter, view, dim);
+        let alpha = if behind { alpha } else { 1.0 };
+        painter.multiply_opacity(alpha);
+        info_painter.multiply_opacity(alpha);
         if !behind {
             painter.rect_filled(view, 0.0, p.bg);
         }
@@ -429,6 +440,9 @@ impl App {
         // clicks: the nearest card under the pointer
         let mut clicked: Option<(usize, f32)> = None;
         for &(fpos, off, r) in hit.iter().rev() {
+            if alpha <= 0.0 {
+                break;
+            }
             if !r.is_positive() {
                 continue;
             }

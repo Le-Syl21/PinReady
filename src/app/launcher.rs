@@ -2854,6 +2854,8 @@ impl App {
         for event in events {
             match &event {
                 JoystickEvent::ButtonDown { button, .. } => {
+                    // any cabinet button brings the faded tiles back
+                    self.wake_layout();
                     let Some(action) = self
                         .action_for_launcher_nav(*button)
                         .as_deref()

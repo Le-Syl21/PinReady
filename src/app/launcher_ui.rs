@@ -739,14 +739,27 @@ impl App {
                 _ => self.paint_carousel(ui, &filtered, &mut launch_idx, &mut visible_pos),
             }
         } else {
+            // With the clip behind the grid, the tiles fade out when left
+            // alone and the clip is no longer darkened.
+            let mut alpha = 1.0;
             if self.clip_behind() {
+                alpha = self.idle_alpha(ui);
                 // What is left below the header and the banners: the clip is
                 // painted after them, so the panel's whole rect (`max_rect`)
                 // covered the header, which stayed clickable but invisible.
                 let r = ui.available_rect_before_wrap();
-                self.paint_selected_behind(&ui.painter_at(r), r, 110);
+                let dim = (f32::from(super::layouts::CLIP_DIM) * alpha) as u8;
+                self.paint_selected_behind(&ui.painter_at(r), r, dim);
             }
+            // faded tiles take no click: the tap that brings them back must
+            // not launch the table under it
+            let sense = if alpha > 0.0 {
+                egui::Sense::click()
+            } else {
+                egui::Sense::hover()
+            };
             scroll_area.show(ui, |ui| {
+                ui.multiply_opacity(alpha);
                 for row_start in (0..filtered.len()).step_by(cols) {
                     // Center the row
                     let row_count = (filtered.len() - row_start).min(cols);
@@ -764,7 +777,7 @@ impl App {
 
                             let (rect, response) = ui.allocate_exact_size(
                                 egui::vec2(card_width, card_height),
-                                egui::Sense::click(),
+                                sense,
                             );
                             // Off-screen cards are not painted: with thousands of tables
                             // the text of every placeholder tile used to be laid out and
@@ -913,7 +926,7 @@ impl App {
                             let fav_resp = ui.interact(
                                 egui::Rect::from_center_size(fav_center, egui::vec2(52.0, 52.0)),
                                 ui.scope_id().with(("favorite", idx)),
-                                egui::Sense::click(),
+                                sense,
                             );
                             if table.user.favorite {
                                 // A glow, then a big bright star with a pale heart.
@@ -983,7 +996,7 @@ impl App {
                                 let rating_resp = ui.interact(
                                     row,
                                     ui.scope_id().with(("rating", idx)),
-                                    egui::Sense::click(),
+                                    sense,
                                 );
                                 if rating_resp.hovered() {
                                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -1032,8 +1045,8 @@ impl App {
 
                             // Update-available badge: small "↑" disk in the
                             // top-right corner of the image area. Set by the
-                            // catalog worker when the live VPSDB Game.updated_at
-                            // has moved past the value recorded at link time.
+                            // scan and the catalog refresh when a newer version
+                            // of this very table is on VPS (`vpsdb::update_check`).
                             // Click → open the VPS catalog page for this game
                             // in the user's browser; allocated AFTER the card
                             // so egui's hit-testing routes the click here
@@ -1051,7 +1064,7 @@ impl App {
                                 let badge_resp = ui.interact(
                                     badge_rect,
                                     ui.scope_id().with(("update_badge", idx)),
-                                    egui::Sense::click(),
+                                    sense,
                                 );
                                 let bg_color = if badge_resp.hovered() {
                                     p.tint(p.info, 200)

@@ -114,10 +114,19 @@ impl LauncherLayout {
 
 /// Wheels drawn on each side of the selected one.
 const WHEEL_SIDE: i64 = 4;
-/// Seconds without input before the wheel row fades out.
-const WHEEL_IDLE_S: f32 = 6.0;
+/// Seconds without input before a layout's tiles and name fade out,
+/// leaving the selected table's clip alone on the screen.
+const IDLE_S: f32 = 6.0;
 /// Fade duration (seconds).
-const WHEEL_FADE_S: f32 = 0.6;
+const IDLE_FADE_S: f32 = 0.6;
+/// How dark the clip behind the tiles is while they are shown (0 to 255).
+pub(super) const CLIP_DIM: u8 = 110;
+
+/// How visible the tiles are `idle` seconds after the last input: 1 shown,
+/// 0 faded out.
+fn idle_alpha_after(idle: f32) -> f32 {
+    (1.0 - (idle - IDLE_S) / IDLE_FADE_S).clamp(0.0, 1.0)
+}
 
 /// Size (relative to the selected wheel) and horizontal place (in wheel
 /// widths from the centre) of the wheel `off` tables away from the selected
@@ -149,6 +158,46 @@ pub(super) struct TileArt {
 }
 
 impl App {
+    /// How visible the layout's tiles and name are this frame: 1 shown, 0
+    /// faded out after a few seconds without input, so the selected table's
+    /// clip can be watched on its own. Any input (pointer, key, cabinet
+    /// button, see [`App::wake_layout`]) or a new selection brings them back.
+    /// Only for the layouts that play the clip behind the tiles.
+    pub(super) fn idle_alpha(&mut self, ui: &egui::Ui) -> f32 {
+        let now = std::time::Instant::now();
+        let input = ui.input(|i| {
+            i.pointer.delta() != egui::Vec2::ZERO
+                || i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key { pressed: true, .. }
+                            | egui::Event::PointerButton { pressed: true, .. }
+                    )
+                })
+        });
+        if input || self.idle_last_sel != Some(self.selected_table) {
+            self.idle_last_sel = Some(self.selected_table);
+            self.idle_active_at = now;
+        }
+        let idle = now.duration_since(self.idle_active_at).as_secs_f32();
+        let alpha = idle_alpha_after(idle);
+        if alpha > 0.0 {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(if idle > IDLE_S {
+                    16
+                } else {
+                    250
+                }));
+        }
+        alpha
+    }
+
+    /// A cabinet button was pressed: bring the faded tiles back. (egui never
+    /// sees the joystick, so [`App::idle_alpha`] cannot notice it.)
+    pub(super) fn wake_layout(&mut self) {
+        self.idle_active_at = std::time::Instant::now();
+    }
+
     /// The selected table's clip plays behind the whole layout, not in its
     /// tile (a setting, for the layouts made of tiles).
     pub(super) fn clip_behind(&self) -> bool {
@@ -258,31 +307,7 @@ impl App {
         }
 
         // idle fade: any input or a new selection brings the row back
-        let now = std::time::Instant::now();
-        let input = ui.input(|i| {
-            i.pointer.delta() != egui::Vec2::ZERO
-                || i.events.iter().any(|e| {
-                    matches!(
-                        e,
-                        egui::Event::Key { pressed: true, .. }
-                            | egui::Event::PointerButton { pressed: true, .. }
-                    )
-                })
-        });
-        if input || self.wheel_last_sel != Some(self.selected_table) {
-            self.wheel_last_sel = Some(self.selected_table);
-            self.wheel_active_at = now;
-        }
-        let idle = now.duration_since(self.wheel_active_at).as_secs_f32();
-        let alpha = (1.0 - (idle - WHEEL_IDLE_S) / WHEEL_FADE_S).clamp(0.0, 1.0);
-        if alpha > 0.0 {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(if idle > WHEEL_IDLE_S {
-                    16
-                } else {
-                    250
-                }));
-        }
+        let alpha = self.idle_alpha(ui);
 
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
         let painter = ui.painter_at(rect);
@@ -414,6 +439,15 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tiles_fade_after_the_idle_delay() {
+        assert_eq!(idle_alpha_after(0.0), 1.0);
+        assert_eq!(idle_alpha_after(IDLE_S), 1.0);
+        assert!((idle_alpha_after(IDLE_S + IDLE_FADE_S / 2.0) - 0.5).abs() < 1e-4);
+        assert_eq!(idle_alpha_after(IDLE_S + IDLE_FADE_S + 0.01), 0.0);
+        assert_eq!(idle_alpha_after(1000.0), 0.0);
+    }
 
     #[test]
     fn layout_keys_round_trip_and_cycle() {

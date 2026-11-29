@@ -70,10 +70,20 @@ impl App {
         }
 
         let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
-        let painter = ui.painter_at(rect);
-        if self.clip_behind() {
-            self.paint_selected_behind(&painter, rect, 110);
-        }
+        let mut painter = ui.painter_at(rect);
+        // the clip behind the layout: the cards and the name fade out when
+        // left alone, and the clip is no longer darkened
+        let alpha = if self.clip_behind() {
+            let alpha = self.idle_alpha(ui);
+            let dim = (f32::from(super::layouts::CLIP_DIM) * alpha) as u8;
+            self.paint_selected_behind(&painter, rect, dim);
+            alpha
+        } else {
+            1.0
+        };
+        painter.multiply_opacity(alpha);
+        let opacity = ui.opacity();
+        ui.multiply_opacity(alpha);
         let info_h = super::launcher_ui::caption_height(rect);
         let card_h = ((rect.height() - info_h) * 0.66).max(80.0);
         let ratio = self.tile_shape.ratio();
@@ -103,6 +113,9 @@ impl App {
         // Clicks go to the front-most table under the pointer
         let mut clicked: Option<(usize, f32)> = None;
         for &(_, fpos, r, off) in items.iter().rev() {
+            if alpha <= 0.0 {
+                break;
+            }
             let resp = ui.interact(
                 r,
                 ui.scope_id().with(("carousel", fpos)),
@@ -204,6 +217,7 @@ impl App {
                 },
             );
         }
+        ui.set_opacity(opacity);
 
         if let Some((fpos, off)) = clicked {
             if off.abs() < 0.5 {
