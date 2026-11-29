@@ -19,12 +19,14 @@ pub struct LocalTable {
     pub author: String,
     /// `TableVersion` of the table information, as written.
     pub version: String,
+    /// `TableName` of the table information, as written.
+    pub name: String,
     /// Modification time of the `.vpx` (ms since the epoch), 0 when unknown.
     pub mtime_ms: i64,
 }
 
 impl LocalTable {
-    /// Read the author and version (a few small streams, not the whole
+    /// Read the author, version and name (a few small streams, not the whole
     /// file) and the modification time of the `.vpx` at `path`.
     pub fn read(path: &Path) -> Self {
         let mut local = LocalTable {
@@ -43,6 +45,7 @@ impl LocalTable {
             };
             local.author = clean(info.author_name);
             local.version = clean(info.table_version);
+            local.name = clean(info.table_name);
         }
         local
     }
@@ -76,14 +79,28 @@ fn author_names(field: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether the local author name `local` (normalized) is the VPS author `vps`.
+/// Whether the local author name `local` (normalized) is the VPS author
+/// `vps`: the same name, one inside the other (both of four characters or
+/// more), or a short local name the VPS name starts with ("cez" for
+/// "Cez60": authors often sign the table shorter than their VPS name).
 fn same_author(local: &str, vps: &str) -> bool {
     let vps = norm(vps);
     if vps.len() < 3 {
         return false;
     }
     local == vps
+        || vps.starts_with(local)
         || (local.len() >= 4 && vps.len() >= 4 && (local.contains(&vps) || vps.contains(local)))
+}
+
+/// Whether the table file's download links or comment name the local table
+/// (`name` normalized): "ALBATOR78" in `.../9711-albator-78`.
+fn names_the_table(tf: &TableFile, name: &str) -> bool {
+    tf.urls.iter().any(|u| norm(&u.url).contains(name))
+        || tf
+            .comment
+            .as_deref()
+            .is_some_and(|c| norm(c).contains(name))
 }
 
 /// A version as three numbers, from what authors write: `1.2`, `v2.0.1`,
@@ -128,7 +145,7 @@ fn has_feature(tf: &TableFile, feature: &str) -> bool {
 /// VPX file (the one who made it), then among all of their authors. When
 /// several files match, mods and VR builds are set aside (if that leaves
 /// any), then the one with the same major version is kept if there is
-/// exactly one.
+/// exactly one, then the one whose link or comment carries the table's name.
 pub fn identify<'a>(files: &'a [TableFile], local: &LocalTable) -> Option<&'a TableFile> {
     let names = author_names(&local.author);
     if names.is_empty() {
@@ -191,6 +208,19 @@ pub fn identify<'a>(files: &'a [TableFile], local: &LocalTable) -> Option<&'a Ta
             candidates = same_major;
         }
     }
+    // still several (an author's editions of the same game): the one whose
+    // link or comment carries the table's own name
+    let name = norm(&local.name);
+    if candidates.len() > 1 && name.len() >= 4 {
+        let named: Vec<&TableFile> = candidates
+            .iter()
+            .copied()
+            .filter(|tf| names_the_table(tf, &name))
+            .collect();
+        if named.len() == 1 {
+            candidates = named;
+        }
+    }
     match candidates.as_slice() {
         [one] => Some(one),
         _ => None,
@@ -240,6 +270,7 @@ mod tests {
         LocalTable {
             author: author.into(),
             version: version.into(),
+            name: String::new(),
             mtime_ms: 1_600_000_000_000,
         }
     }
@@ -268,7 +299,8 @@ mod tests {
         );
         assert!(same_author("jpsalas", "JPSalas"));
         assert!(same_author("mussinger", "Franck Hollinger [Mussinger]"));
-        assert!(!same_author("abc", "abcd"));
+        assert!(same_author("cez", "Cez60"));
+        assert!(!same_author("abc", "xabcd"));
         assert!(!same_author("bob", "x"));
     }
 
@@ -337,6 +369,46 @@ mod tests {
         assert!(!c.available);
     }
 
+    /// Albator (Original 2022): the table signed "CEZ", named "ALBATOR78",
+    /// among three VPX editions; the right one is told by its link.
+    #[test]
+    fn a_short_signature_and_the_table_name_find_the_edition() {
+        let with_url = |mut tf: TableFile, url: &str| {
+            tf.urls = vec![crate::vpsdb::models::ResourceUrl {
+                url: url.into(),
+                broken: None,
+            }];
+            tf
+        };
+        let files = vec![
+            with_url(
+                tf("vr", "VPX", "1.0.0", &["Franck", "JPSalas"], &[]),
+                "https://vpuniverse.com/files/file/30067-albator-mega-vr-room-edition/",
+            ),
+            with_url(
+                tf(
+                    "78",
+                    "VPX",
+                    "1.0.1",
+                    &["Cez60", "Sylvidres", "JPSalas"],
+                    &[],
+                ),
+                "https://vpuniverse.com/files/file/9711-albator-78/",
+            ),
+            with_url(
+                tf("movie", "VPX", "1.0.0", &["Cez60", "JPSalas"], &[]),
+                "https://vpuniverse.com/files/file/9712-albator-the-movie/",
+            ),
+        ];
+        let mut mine = local("CEZ", "1.0.0");
+        mine.name = "ALBATOR78".into();
+        let c = check(&files, &mine);
+        assert_eq!(c.file.map(|f| f.id.as_str()), Some("78"));
+        assert!(c.available);
+        // without the name, the two editions of Cez60 cannot be told apart
+        assert!(check(&files, &local("CEZ", "1.0.0")).file.is_none());
+    }
+
     #[test]
     fn the_first_author_wins_over_a_co_author() {
         let files = vec![
@@ -400,6 +472,7 @@ mod tests {
             let local = LocalTable {
                 author: r["AuthorName"].as_str().unwrap_or("").into(),
                 version: r["TableVersion"].as_str().unwrap_or("").into(),
+                name: r["TableName"].as_str().unwrap_or("").into(),
                 mtime_ms: (r["mtime"].as_f64().unwrap_or(0.0) * 1000.0) as i64,
             };
             let result = check(&files, &local);
