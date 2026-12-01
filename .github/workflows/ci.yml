@@ -411,7 +411,7 @@ jobs:
         # 76 des 77 tags de version d'`aquasecurity/trivy-action` ont été
         # force-pushés vers du code malveillant. Un tag est mutable, un SHA non.
         # Le commentaire garde la version lisible pour les mises à jour.
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64  # v3
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3
         with:
           generate_release_notes: true
           files: artifacts/**/*
