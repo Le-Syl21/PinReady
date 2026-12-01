@@ -39,7 +39,7 @@ serde_json = "1"
 ini-preserve = "0.1.4"
 
 # Database
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # File dialog
 rfd = "0.17"
