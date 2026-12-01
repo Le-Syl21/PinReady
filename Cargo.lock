@@ -3797,7 +3797,7 @@ dependencies = [
  "ffmpeg-next",
  "ffmpeg-sys-next",
  "flate2",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "hidapi",
  "image",
  "ini-preserve",
