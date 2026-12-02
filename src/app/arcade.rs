@@ -409,8 +409,10 @@ fn cabinet_faces(
     ];
     out.push(match side_art {
         Some(t) => {
-            let uv =
-                super::tile_fit::fill_uv(t.resolution_vec2(), Vec2::new(2.0 * w, TOP_FRONT - BOTTOM));
+            let uv = super::tile_fit::fill_uv(
+                t.resolution_vec2(),
+                Vec2::new(2.0 * w, TOP_FRONT - BOTTOM),
+            );
             quad(
                 front,
                 Fill::TexFade(t.id(), uv, lit(Color32::from_gray(35), 1.0)),
