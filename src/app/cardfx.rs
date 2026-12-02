@@ -359,7 +359,7 @@ impl App {
                 let body_fill = match (fit, self.tile_bands, &backdrop) {
                     (super::tile_fit::TileFit::Bands, super::tile_fit::BandFill::Blur, Some(b)) => {
                         let uv = super::tile_fit::fill_uv(
-                            b.blur.size_vec2(),
+                            b.blur.resolution_vec2(),
                             card * Vec2::new(pose.width, 1.0),
                         );
                         if refl {
@@ -388,7 +388,7 @@ impl App {
                     faces.push(f);
                 }
                 if let Some(tex) = &picture {
-                    let (part, uv) = picture_part(fit, tex.size_vec2(), card, pose.width);
+                    let (part, uv) = picture_part(fit, tex.resolution_vec2(), card, pose.width);
                     if part.is_positive() {
                         // a mirrored card shows the picture upside down
                         // (`card_corners` already places `part` under the floor)

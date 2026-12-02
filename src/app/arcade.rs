@@ -329,7 +329,7 @@ fn cabinet_faces(
         ];
         out.push(match side_art {
             Some(t) => {
-                let uv = super::tile_fit::fill_uv(t.size_vec2(), Vec2::new(LENGTH, 0.5));
+                let uv = super::tile_fit::fill_uv(t.resolution_vec2(), Vec2::new(LENGTH, 0.5));
                 quad(
                     corners,
                     Fill::TexFade(t.id(), uv, lit(Color32::from_gray(70), 1.0)),
@@ -410,7 +410,7 @@ fn cabinet_faces(
     out.push(match side_art {
         Some(t) => {
             let uv =
-                super::tile_fit::fill_uv(t.size_vec2(), Vec2::new(2.0 * w, TOP_FRONT - BOTTOM));
+                super::tile_fit::fill_uv(t.resolution_vec2(), Vec2::new(2.0 * w, TOP_FRONT - BOTTOM));
             quad(
                 front,
                 Fill::TexFade(t.id(), uv, lit(Color32::from_gray(35), 1.0)),
@@ -653,7 +653,7 @@ fn cabinet_faces(
             cam,
         ));
         if let Some(t) = side_art {
-            let uv = super::tile_fit::fill_uv(t.size_vec2(), Vec2::new(BB_D, BB_H));
+            let uv = super::tile_fit::fill_uv(t.resolution_vec2(), Vec2::new(BB_D, BB_H));
             out.push(quad(
                 [
                     v3(sx, bb_top - 0.03, bb_back + 0.02),
@@ -691,7 +691,7 @@ fn cabinet_faces(
     let glass_top = bb_top - 0.03;
     let glass_bottom = glass_top - GLASS_H;
     if let Some(t) = &art.backglass {
-        let sz = t.size_vec2();
+        let sz = t.resolution_vec2();
         let (gw, gh) = fit(sz.x / sz.y.max(1.0), 2.0 * w - 0.05, GLASS_H);
         let cy = glass_top - GLASS_H / 2.0;
         out.push(quad(
@@ -735,7 +735,7 @@ fn cabinet_faces(
     let room_w = 2.0 * w - 2.0 * 0.15;
     let (dw, dh) = match &art.dmd {
         Some(t) => {
-            let sz = t.size_vec2();
+            let sz = t.resolution_vec2();
             fit(sz.x / sz.y.max(1.0), room_w, sp_h)
         }
         None => (room_w, (room_w / 4.0).min(sp_h)),
@@ -769,7 +769,7 @@ fn cabinet_faces(
     out.push(match (&art.dmd, &art.backglass) {
         (Some(t), _) => quad(dmd, Fill::Tex(t.id(), full), shade(Color32::WHITE, on), cam),
         (None, Some(t)) => {
-            let sz = t.size_vec2();
+            let sz = t.resolution_vec2();
             let h = (sz.x / 4.0 / sz.y.max(1.0)).min(1.0);
             let uv = Rect::from_min_size(Pos2::new(0.0, 0.02), Vec2::new(1.0, h));
             quad(dmd, Fill::Tex(t.id(), uv), shade(plasma, on), cam)
@@ -789,7 +789,7 @@ fn cabinet_faces(
 
     // the wheel as a topper above the backbox
     if let Some(t) = &art.wheel {
-        let s = t.size_vec2();
+        let s = t.resolution_vec2();
         let aspect = if s.y > 0.0 { s.x / s.y } else { 1.0 };
         let (tw, th) = fit(aspect, 2.0 * w, 0.28);
         let tz = (bb_front + bb_back) / 2.0 + 0.05;

@@ -1407,7 +1407,7 @@ impl App {
                         ui.add(
                             egui::Image::from_texture(egui::load::SizedTexture::new(
                                 tex.id(),
-                                tex.size_vec2(),
+                                tex.resolution_vec2(),
                             ))
                             .shrink_to_fit(),
                         );
@@ -1607,7 +1607,7 @@ impl App {
                                 ui.add(
                                     egui::Image::from_texture(egui::load::SizedTexture::new(
                                         tex.id(),
-                                        tex.size_vec2(),
+                                        tex.resolution_vec2(),
                                     ))
                                     .shrink_to_fit(),
                                 );

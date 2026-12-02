@@ -253,7 +253,7 @@ fn style(theme: Theme) -> Style {
     v.menu_corner_radius = CornerRadius::same(RADIUS_SMALL);
     v.extreme_bg_color = p.raised;
     v.faint_bg_color = p.surface;
-    v.code_bg_color = p.raised;
+    v.code.bg_color = p.raised;
     v.hyperlink_color = p.info;
     v.warn_fg_color = p.warning;
     v.error_fg_color = p.error;

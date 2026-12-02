@@ -221,7 +221,7 @@ impl App {
         let Some(tex) = bg else {
             return false;
         };
-        let size = tex.size_vec2();
+        let size = tex.resolution_vec2();
         if size.x <= 0.0 || size.y <= 0.0 {
             return false;
         }
@@ -380,7 +380,7 @@ impl App {
             let wheel = self.wheels.get(idx, &path, download.as_deref()).cloned();
             match wheel {
                 Some(tex) => {
-                    let fit = super::tile_fit::fit_rect(tex.size_vec2(), r);
+                    let fit = super::tile_fit::fit_rect(tex.resolution_vec2(), r);
                     painter.image(
                         tex.id(),
                         fit,

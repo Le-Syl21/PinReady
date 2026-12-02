@@ -24,11 +24,11 @@ video = ["dep:ffmpeg-next", "dep:ffmpeg-sys-next"]
 [dependencies]
 libloading = "0.8"
 # UI
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "default_fonts", "glow", "links", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "links", "wayland", "x11"] }
 # The emoji glyphs the UI uses (🔍 🌗 🌙 ↻ ℹ…) left the default fonts in
 # egui 0.37; this feature puts NotoEmoji and emoji-icon-font back.
-egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
-egui_extras = { version = "0.37", features = ["image", "file"] }
+egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+egui_extras = { version = "0.38", features = ["image", "file"] }
 
 # Display / Input
 sdl3-sys = { version = "0.7", features = ["build-from-source-static"] }
@@ -135,7 +135,7 @@ sdl-keybridge = { version = "0.3", features = ["all-locales"] }
 # for cabinet mode. Registered as an egui Plugin from `main.rs`; the plugin owns
 # input rotation, primitive rotation and the software cursor draw — PinReady
 # has no eframe hooks left to wire.
-egui-rotate = { version = "4", features = ["software-cursor"] }
+egui-rotate = { version = "5.0", features = ["software-cursor"] }
 
 # Funnel keyboard input to the playfield (ROOT) viewport. In cabinet mode the
 # BG/DMD/Topper cover viewports can steal keyboard focus under Mutter Wayland
@@ -143,7 +143,7 @@ egui-rotate = { version = "4", features = ["software-cursor"] }
 # ROOT so flipper keys and launcher navigation always reach the playfield.
 # Registered as an egui Plugin from `main.rs`. Replaces the old eframe kiosk
 # routing that used to live in the egui fork.
-egui-keyfunnel = "0.3"
+egui-keyfunnel = "0.4"
 piaf = "0.7"
 
 [target.'cfg(windows)'.build-dependencies]

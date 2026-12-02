@@ -82,7 +82,7 @@ pub(super) fn paint_wheel(
     area: egui::Rect,
     tint: Color32,
 ) {
-    let size = tex.size_vec2();
+    let size = tex.resolution_vec2();
     if size.x <= 0.0 || size.y <= 0.0 {
         return;
     }
@@ -98,7 +98,7 @@ pub(super) fn paint_wheel(
 /// Where [`paint_wheel`] draws the wheel inside `area`.
 pub(super) fn wheel_rect(tex: &TextureHandle, area: egui::Rect) -> egui::Rect {
     let inner = area.shrink(area.height().min(area.width()) * 0.06);
-    fit_rect(tex.size_vec2(), inner)
+    fit_rect(tex.resolution_vec2(), inner)
 }
 
 /// What fills the bands of [`TileFit::Bands`].
@@ -152,7 +152,7 @@ impl Backdrop {
     /// The blurred copy and the edge colour of a decoded picture (CPU work,
     /// for a decoding thread).
     pub fn compute(image: &ColorImage) -> Option<BackdropPixels> {
-        let [w, h] = image.size;
+        let [w, h] = image.resolution();
         if w == 0 || h == 0 {
             return None;
         }
@@ -160,7 +160,7 @@ impl Backdrop {
         let rgba = image::RgbaImage::from_raw(
             w as u32,
             h as u32,
-            image.pixels.iter().flat_map(|c| c.to_array()).collect(),
+            image.pixels().iter().flat_map(|c| c.to_array()).collect(),
         )?;
         let bh = ((h as u32 * BACKDROP_WIDTH) / w as u32).max(1);
         let small = image::imageops::resize(
@@ -196,14 +196,14 @@ impl Backdrop {
 /// The average colour of the outer ring of a picture (4 % of each side, at
 /// least one pixel), opaque.
 fn edge_color(image: &ColorImage) -> Color32 {
-    let [w, h] = image.size;
+    let [w, h] = image.resolution();
     let bx = (w / 25).max(1);
     let by = (h / 25).max(1);
     let (mut r, mut g, mut b, mut n) = (0u64, 0u64, 0u64, 0u64);
     for y in 0..h {
         for x in 0..w {
             if x < bx || x >= w - bx || y < by || y >= h - by {
-                let [pr, pg, pb, _] = image.pixels[y * w + x].to_array();
+                let [pr, pg, pb, _] = image.pixels()[y * w + x].to_array();
                 r += pr as u64;
                 g += pg as u64;
                 b += pb as u64;
@@ -226,7 +226,7 @@ pub(super) fn paint_tile_picture(
     bands: BandFill,
     backdrop: Option<&Backdrop>,
 ) {
-    let size = tex.size_vec2();
+    let size = tex.resolution_vec2();
     let painter = ui.painter_at(area);
     let radius = egui::CornerRadius::same(4);
     let full_uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
@@ -248,10 +248,10 @@ pub(super) fn paint_tile_picture(
                 (BandFill::Blur, Some(b)) => {
                     egui::Image::from_texture(egui::load::SizedTexture::new(
                         b.blur.id(),
-                        b.blur.size_vec2(),
+                        b.blur.resolution_vec2(),
                     ))
                     .corner_radius(radius)
-                    .uv(fill_uv(b.blur.size_vec2(), area.size()))
+                    .uv(fill_uv(b.blur.resolution_vec2(), area.size()))
                     .paint_at(ui, area);
                 }
                 (BandFill::Color, Some(b)) => {
@@ -341,12 +341,12 @@ mod tests {
         let mut img = ColorImage::new([w, h], vec![Color32::from_rgb(20, 40, 110); w * h]);
         for y in 30..50 {
             for x in 40..60 {
-                img.pixels[y * w + x] = Color32::from_rgb(240, 180, 40);
+                img.pixels_mut()[y * w + x] = Color32::from_rgb(240, 180, 40);
             }
         }
         let b = Backdrop::compute(&img).unwrap();
         assert_eq!(b.edge, Color32::from_rgb(20, 40, 110));
-        assert_eq!(b.blur.size[0], BACKDROP_WIDTH as usize);
+        assert_eq!(b.blur.resolution()[0], BACKDROP_WIDTH as usize);
         assert!(Backdrop::compute(&ColorImage::default()).is_none());
     }
 }
