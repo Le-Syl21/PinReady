@@ -144,7 +144,7 @@ egui-rotate = { version = "5.0", features = ["software-cursor"] }
 # Registered as an egui Plugin from `main.rs`. Replaces the old eframe kiosk
 # routing that used to live in the egui fork.
 egui-keyfunnel = "0.4"
-piaf = "0.7"
+piaf = "0.9"
 
 [target.'cfg(windows)'.build-dependencies]
 winres = { version = "0.1", optional = true }
