@@ -252,7 +252,7 @@ pub fn check_latest_release(repo: &str) -> Result<ReleaseInfo> {
     let ext = artifact_extension();
     let Some(name) = pick_vpx_asset(&names, platform, arch, ext) else {
         bail!(
-            "No matching asset for this platform (expected: *-{platform}-{arch}-Release.{ext}). \
+            "No Visual Pinball build for this platform ({platform} {arch}, .{ext}). \
              Available: {}",
             names.join(", ")
         );
@@ -277,21 +277,21 @@ pub fn check_latest_release(repo: &str) -> Result<ReleaseInfo> {
 
 /// The release asset to install on `platform`/`arch`, among `names`.
 ///
-/// Visual Pinball's CI has named its builds two ways:
+/// PinReady installs the standalone player (SDL, the same program on every
+/// system). Visual Pinball's CI has named its builds two ways:
 ///
-/// - until December 2026 (and still on the PinReady fork):
-///   `VPinballX_BGFX-{ver}-{platform}-{arch}-Release.{ext}`, plus
-///   `VPinballX_GL-…` and, on Windows, a `…-windows-standalone-x64-…` build;
-/// - from upstream a59e92852 on: `VPinballX-{ver}-{platform}-{arch}-…` for the
-///   main build, `VPinballX-Legacy_BGFX-…` and `VPinballX-Legacy_GL-…` for the
-///   Windows editor builds — and `VPinballX-{ver}-windows-x64-…` now *is* the
-///   Windows standalone build.
+/// - until December 2026 (and still on the PinReady fork for macOS, Linux
+///   and the ARM boards): `VPinballX_BGFX-{ver}-{platform}-{arch}-Release.{ext}`;
+///   on Windows `VPinballX_BGFX-{ver}-windows-x64-…` was the *editor* build
+///   and the standalone one was `…-windows-standalone-x64-…`;
+/// - from upstream a59e92852 on: `VPinballX-{ver}-{platform}-{arch}-…`, where
+///   `…-windows-x64-…` *is* the standalone build, the editor builds being
+///   `VPinballX-Legacy_BGFX-…`, `VPinballX-Legacy_GL-…`.
 ///
-/// The same build is picked under both schemes: the BGFX build everywhere,
-/// which on Windows is the editor build (`VPinballX_BGFX-…-windows-x64`, now
-/// `VPinballX-Legacy_BGFX-…-windows-x64`), never the standalone one. Asset
-/// versions may differ from the release tag, so only the prefix and the
-/// platform suffix are matched.
+/// So on Windows only the standalone build is picked, under either name,
+/// never an editor ("Legacy") build; elsewhere the BGFX build under either
+/// name. Asset versions may differ from the release tag, so only the prefix
+/// and the platform suffix are matched.
 fn pick_vpx_asset<'a>(names: &[&'a str], platform: &str, arch: &str, ext: &str) -> Option<&'a str> {
     // On ARM boards `platform_arch` gives the whole `rpi-linux-aarch64`
     // triple as the arch: the platform is already in it.
@@ -300,21 +300,64 @@ fn pick_vpx_asset<'a>(names: &[&'a str], platform: &str, arch: &str, ext: &str) 
     } else {
         format!("{platform}-{arch}")
     };
-    let suffix = format!("-{target}-Release.{ext}");
-    let prefixes: &[&str] = if platform == "windows" {
-        &["VPinballX_BGFX-", "VPinballX-Legacy_BGFX-"]
+    let candidates: Vec<(&str, String)> = if platform == "windows" {
+        vec![
+            ("VPinballX-", format!("-{target}-Release.{ext}")),
+            (
+                "VPinballX_BGFX-",
+                format!("-{platform}-standalone-{arch}-Release.{ext}"),
+            ),
+        ]
     } else {
-        &["VPinballX_BGFX-", "VPinballX-"]
+        let suffix = format!("-{target}-Release.{ext}");
+        vec![("VPinballX_BGFX-", suffix.clone()), ("VPinballX-", suffix)]
     };
-    prefixes.iter().find_map(|prefix| {
+    candidates.iter().find_map(|(prefix, suffix)| {
         names.iter().copied().find(|name| {
-            name.ends_with(&suffix)
+            name.ends_with(suffix.as_str())
                 && name
                     .strip_prefix(prefix)
                     // `VPinballX-` is also the start of `VPinballX-Legacy_*`.
                     .is_some_and(|rest| !rest.starts_with("Legacy_"))
         })
     })
+}
+
+/// The Scintilla library of the Windows editor build ("Legacy"): the one file
+/// it ships that the standalone build does not (that one has `winevbs64.dll`,
+/// its VBScript engine, instead). Both name their executable
+/// `VPinballX_BGFX64.exe` and lay out the rest the same way.
+const EDITOR_ONLY_FILES: [&str; 2] = ["SciLexerVP64.dll", "SciLexerVP.dll"];
+
+/// Whether `exe` is a Windows editor ("Legacy") build of Visual Pinball,
+/// which PinReady no longer drives (an older PinReady installed it): its
+/// `-h` opens a message box, and PinReady only installs the standalone
+/// player now.
+pub fn is_windows_editor_build(exe: &Path) -> bool {
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    EDITOR_ONLY_FILES.iter().any(|f| dir.join(f).is_file()) && !dir.join("winevbs64.dll").is_file()
+}
+
+/// After the standalone build was installed over an editor build: remove
+/// the editor's own library, the only file of it left behind (every other
+/// file has the same name in both builds and was just overwritten). Without
+/// that, the folder would still look like an editor build to
+/// [`is_windows_editor_build`].
+fn remove_editor_leftovers(install_dir: &Path) {
+    if !install_dir.join("winevbs64.dll").is_file() {
+        return;
+    }
+    for name in EDITOR_ONLY_FILES {
+        let path = install_dir.join(name);
+        if path.is_file() {
+            match std::fs::remove_file(&path) {
+                Ok(()) => log::info!("Removed the editor build's {}", path.display()),
+                Err(e) => log::warn!("Could not remove {}: {e}", path.display()),
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -463,6 +506,8 @@ fn download_and_install_inner(
             std::fs::set_permissions(&exe_path, std::fs::Permissions::from_mode(0o755))?;
         }
     }
+
+    remove_editor_leftovers(install_dir);
 
     let exe_path = install_dir.join(vpx_executable_name());
     let _ = progress_tx.send(UpdateProgress::Done(exe_path));
@@ -1006,15 +1051,8 @@ mod tests {
             "windows",
             "x64",
             "zip",
-            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x64-Release.zip",
-            "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
-        ),
-        (
-            "windows",
-            "x86",
-            "zip",
-            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x86-Release.zip",
-            "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x86-Release.zip",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-standalone-x64-Release.zip",
+            "VPinballX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
         ),
     ];
 
@@ -1034,17 +1072,63 @@ mod tests {
         }
     }
 
+    /// The next fork prerelease: the new name for Windows, the old ones
+    /// elsewhere, no editor build.
     #[test]
-    fn the_windows_standalone_build_is_never_picked() {
-        // Upstream's new `VPinballX-…-windows-x64` is the standalone build.
-        let only_standalone = [
-            "VPinballX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
-            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-standalone-x64-Release.zip",
+    fn a_release_mixing_both_namings_is_served() {
+        let mixed = [
+            "VPinballX-10.9.0-7400-0123456789-windows-x64-Release.zip",
+            "VPinballX_BGFX-10.9.0-7400-0123456789-linux-x64-Release.tar.gz",
+            "VPinballX_BGFX-10.9.0-7400-0123456789-macos-arm64-Release.dmg",
+            "VPinballX_BGFX-10.9.0-7400-0123456789-macos-x64-Release.dmg",
+            "VPinballX_BGFX-10.9.0-7400-0123456789-rpi-linux-aarch64-Release.tar.gz",
+            "VPinballX_BGFX-10.9.0-7400-0123456789-rk3588-linux-aarch64-Release.tar.gz",
         ];
+        for &(platform, arch, ext, _, _) in PLATFORMS {
+            let picked = pick_vpx_asset(&mixed, platform, arch, ext);
+            assert!(
+                picked.is_some_and(|n| n.ends_with(&format!("{arch}-Release.{ext}"))),
+                "{platform} {arch}: {picked:?}"
+            );
+        }
         assert_eq!(
-            pick_vpx_asset(&only_standalone, "windows", "x64", "zip"),
-            None
+            pick_vpx_asset(&mixed, "windows", "x64", "zip"),
+            Some("VPinballX-10.9.0-7400-0123456789-windows-x64-Release.zip")
         );
+    }
+
+    #[test]
+    fn an_editor_build_is_never_picked_on_windows() {
+        let only_editor = [
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x64-Release.zip",
+            "VPinballX_GL-10.9.0-7128-0486bac18-windows-x64-Release.zip",
+            "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+            "VPinballX-Legacy_GL-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+        ];
+        assert_eq!(pick_vpx_asset(&only_editor, "windows", "x64", "zip"), None);
+        // No standalone build for 32-bit Windows.
+        assert_eq!(pick_vpx_asset(OLD_ASSETS, "windows", "x86", "zip"), None);
+        assert_eq!(pick_vpx_asset(NEW_ASSETS, "windows", "x86", "zip"), None);
+    }
+
+    #[test]
+    fn an_editor_build_is_told_from_the_standalone_one() {
+        let dir = std::env::temp_dir().join(format!("pinready_editor_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("VPinballX_BGFX64.exe");
+        std::fs::write(&exe, b"").unwrap();
+        assert!(!is_windows_editor_build(&exe));
+        std::fs::write(dir.join("SciLexerVP64.dll"), b"").unwrap();
+        assert!(is_windows_editor_build(&exe));
+        // The standalone build extracted over it: its VBScript engine is
+        // there, and the editor's library goes.
+        std::fs::write(dir.join("winevbs64.dll"), b"").unwrap();
+        assert!(!is_windows_editor_build(&exe));
+        remove_editor_leftovers(&dir);
+        assert!(!dir.join("SciLexerVP64.dll").exists());
+        assert!(dir.join("winevbs64.dll").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

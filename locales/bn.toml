@@ -968,6 +968,7 @@ first_run_update_title = "PinReady-এর নতুন সংস্করণ প
 first_run_update_text = "PinReady %{tag} প্রকাশিত হয়েছে এবং আপনার কাছে %{current} আছে। আগে আপডেট করলে সব কিছু সর্বশেষ সংশোধনসহ সেট হয়। কয়েক সেকেন্ড লাগে এবং PinReady নিজে থেকেই আবার চালু হয়।"
 first_run_update_later = "এই সংস্করণ নিয়েই চালিয়ে যান"
 vpx_blocked_label = "এই Visual Pinball X ইন্টারনেট থেকে এসেছে: আপনার সিস্টেম এটি চালু করতে অস্বীকার করতে পারে।"
+vpx_editor_build = "এটি Visual Pinball X-এর Windows এডিটর সংস্করণ। PinReady স্ট্যান্ডঅ্যালোন প্লেয়ার চালায়: তার VPinballX_BGFX64.exe বেছে নিন, অথবা PinReady-কে সেটি ইনস্টল করতে দিন।"
 vpx_blocked_help_windows = "Windows ব্রাউজারে ডাউনলোড করা ফাইলে চিহ্ন দেয়, আর SmartScreen সেগুলো চালু হতে বাধা দিতে পারে। অনুমতি দিতে: ডাউনলোড করা .zip-এ রাইট-ক্লিক করুন, Properties, Unblock টিক দিন, OK, তারপর আবার এক্সট্র্যাক্ট করুন। ইতিমধ্যে এক্সট্র্যাক্ট করা exe-র জন্য: VPinballX_BGFX.exe-এ রাইট-ক্লিক করুন, Properties, Unblock টিক দিন, OK।"
 vpx_blocked_help_macos = "macOS ব্রাউজারে ডাউনলোড করা ফাইলে কোয়ারেন্টাইন চিহ্ন দেয়, আর Gatekeeper সেগুলো খুলতে অস্বীকার করতে পারে। অনুমতি দিতে: অ্যাপে রাইট-ক্লিক করুন, Open, তারপর আবার Open। অথবা Terminal-এ: xattr -dr com.apple.quarantine এবং তার পরে অ্যাপের পাথ।"
 launcher_updates_next = "এই টেবিলগুলোর Virtual Pinball Spreadsheet (VPS)-এ আপনার ফাইলের চেয়ে নতুন সংস্করণ আছে। পরেরটিতে যেতে ক্লিক করুন।"

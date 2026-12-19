@@ -966,6 +966,7 @@ first_run_update_title = "มี PinReady เวอร์ชันใหม่�
 first_run_update_text = "PinReady %{tag} ออกแล้ว และคุณใช้ %{current} การอัปเดตก่อนหมายถึงตั้งค่าทุกอย่างด้วยการแก้ไขล่าสุด ใช้เวลาไม่กี่วินาทีและ PinReady จะเริ่มใหม่เอง"
 first_run_update_later = "ใช้เวอร์ชันนี้ต่อไป"
 vpx_blocked_label = "Visual Pinball X นี้มาจากอินเทอร์เน็ต: ระบบของคุณอาจปฏิเสธที่จะเปิด"
+vpx_editor_build = "นี่คือ Visual Pinball X รุ่นตัวแก้ไขสำหรับ Windows PinReady ใช้ตัวเล่นแบบสแตนด์อโลน: เลือกไฟล์ VPinballX_BGFX64.exe ของตัวเล่นนั้น หรือให้ PinReady ติดตั้งให้"
 vpx_blocked_help_windows = "Windows ทำเครื่องหมายไฟล์ที่ดาวน์โหลดด้วยเบราว์เซอร์ และ SmartScreen อาจขัดขวางไม่ให้เปิดได้ วิธีอนุญาต: คลิกขวาที่ไฟล์ .zip ที่ดาวน์โหลด เลือก Properties ติ๊ก Unblock กด OK แล้วแตกไฟล์ใหม่ สำหรับ exe ที่แตกไฟล์แล้ว: คลิกขวาที่ VPinballX_BGFX.exe เลือก Properties ติ๊ก Unblock กด OK"
 vpx_blocked_help_macos = "macOS ใส่เครื่องหมายกักกันให้ไฟล์ที่ดาวน์โหลดด้วยเบราว์เซอร์ และ Gatekeeper อาจปฏิเสธการเปิด วิธีอนุญาต: คลิกขวาที่แอป เลือก Open แล้วเลือก Open อีกครั้ง หรือใน Terminal: xattr -dr com.apple.quarantine ตามด้วยพาธของแอป"
 launcher_updates_next = "โต๊ะเหล่านี้มีเวอร์ชันใหม่กว่าไฟล์ของคุณใน Virtual Pinball Spreadsheet (VPS) คลิกเพื่อไปยังโต๊ะถัดไป"

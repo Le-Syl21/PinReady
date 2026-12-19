@@ -329,13 +329,14 @@ enum VpxLine {
 
 /// Follow VPX's own log file the way `tail -f` does.
 ///
-/// This is the only stream VPX itself controls, and the only one that carries
-/// `SetProgress` and `Startup done`. Its console output does not: the plog
-/// console appender is compiled in under `__STANDALONE__` only, which the MSVC
-/// Windows build does not define, so what lands in our pipes there is whatever
-/// PinMAME and dmdutil happen to print on their own. Deducing VPX's state from
-/// that was guesswork — a table was killed mid-load right after
-/// `loading fshtl_5.rom`, because the ROM chatter stopped for 30 s.
+/// This is the one stream every VPX build writes, and the one that carries
+/// `SetProgress` and `Startup done` everywhere. The console output carries
+/// them only where plog's console appender is compiled in (`__STANDALONE__`,
+/// which the standalone player PinReady installs has on every system,
+/// Windows included): the Windows editor build an older PinReady installed
+/// left our pipes with whatever PinMAME and dmdutil printed on their own.
+/// Deducing VPX's state from that was guesswork — a table was killed mid-load
+/// right after `loading fshtl_5.rom`, because the ROM chatter stopped for 30 s.
 struct LogTail {
     path: std::path::PathBuf,
     pos: u64,
@@ -1509,6 +1510,12 @@ impl App {
         if self.vpx_running.load(Ordering::Relaxed) {
             return;
         }
+        // The files are being replaced: a running VPX would lock them
+        // (Windows) or start half old, half new.
+        if self.update_downloading {
+            log::info!("Table launch ignored: Visual Pinball is being installed");
+            return;
+        }
         // A ZeDMD takes one client: free it for the table's DMDUtil
         if let Some(out) = self.zedmd_out.take() {
             out.close();
@@ -2216,8 +2223,11 @@ impl App {
     /// enabled, never in the configuration pages (their output tester drives
     /// the same boards) nor while a table runs.
     pub(super) fn feed_dof_attract(&mut self) {
+        // Nor while Visual Pinball is being installed: the helper holds the
+        // installed libdof open, and Windows refuses to overwrite it.
         let wanted = self.mode == super::AppMode::Launcher
             && !self.vpx_running.load(Ordering::Relaxed)
+            && !self.update_downloading
             && self.config.get("Plugin.DOF", "Enable").as_deref() == Some("1");
         if !wanted {
             if let Some(lights) = self.dof_attract.take() {
@@ -3080,6 +3090,17 @@ impl App {
         self.input_resume_at = Some(std::time::Instant::now() + Self::INPUT_GRACE_AFTER_VPX);
     }
 
+    /// The Visual Pinball an older PinReady installed on Windows is the
+    /// editor build: it is replaced by the standalone player even when the
+    /// release tag is the one already installed.
+    pub(super) fn vpx_is_windows_editor_build(&self) -> bool {
+        cfg!(target_os = "windows")
+            && !self.vpx_exe_path.is_empty()
+            && crate::updater::is_windows_editor_build(&crate::updater::resolve_vpx_exe(
+                std::path::Path::new(&self.vpx_exe_path),
+            ))
+    }
+
     pub(super) fn process_update_check(&mut self) {
         // Receive update check result
         if let Some(rx) = &self.update_check_rx
@@ -3100,6 +3121,18 @@ impl App {
                             "Skipping update prompt: VPX was manually installed (not auto-downloaded)"
                         );
                         self.vpx_latest_release = None;
+                    } else if self.vpx_is_windows_editor_build() {
+                        // Not a choice left to the player: PinReady no longer
+                        // drives the editor build (see `is_windows_editor_build`).
+                        log::info!(
+                            "Replacing the Windows editor build at {} with the standalone player {}",
+                            self.vpx_exe_path,
+                            release.tag
+                        );
+                        if !self.update_downloading {
+                            self.start_vpx_download(&release);
+                        }
+                        self.vpx_latest_release = Some(release);
                     } else if release.tag != self.vpx_installed_tag {
                         self.vpx_latest_release = Some(release);
                     } else {

@@ -233,6 +233,15 @@ impl App {
                                 format!("⚠ {}", t!("vpx_file_not_found")),
                             );
                         }
+                        if cfg!(target_os = "windows")
+                            && vpx_exists
+                            && updater::is_windows_editor_build(&resolved)
+                        {
+                            ui.colored_label(
+                                theme::pal(ui.ctx()).warning,
+                                format!("⚠ {}", t!("vpx_editor_build")),
+                            );
+                        }
                         // A VPX downloaded with a browser can be stopped by the
                         // system (SmartScreen, Gatekeeper); say so, and how to lift it.
                         if vpx_exists && let Some(block) = updater::launch_block(&resolved) {

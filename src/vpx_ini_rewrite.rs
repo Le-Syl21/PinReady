@@ -5,19 +5,19 @@
 //!
 //! The trigger is `VPX -h`. VPX loads and saves its settings in
 //! `VPApp::InitInstance`, before it runs any command, so the help command is
-//! the cheapest run that ends with a saved ini. Two things make it more than
-//! a plain spawn:
+//! the cheapest run that ends with a saved ini: the standalone player prints
+//! the help on its standard output and exits, with no window, on Windows as
+//! everywhere else.
 //!
 //! - It is skipped when the ini was already saved by this very build: VPX
 //!   stamps `[Version] VPinball` on every save, and a run of the same build
 //!   would only write the same file again (any table launched from the
 //!   launcher keeps it current the same way).
-//! - On Windows the help command ends in a modal `MessageBox` ("Visual
-//!   Pinball Usage") that only a click dismisses, and the process exits
-//!   after that click. So VPX is started on a desktop of its own that nobody
-//!   looks at, and stopped as soon as the rewritten file has settled. Waiting
-//!   for the exit, as before, kept the box on screen in front of the wizard
-//!   for as long as nobody clicked it.
+//! - It is skipped for the Windows editor build an older PinReady installed
+//!   (PinReady replaces it with the standalone player): there the help ends
+//!   in a modal `MessageBox` that only a click dismisses.
+//! - VPX is stopped as soon as the rewritten file has settled, should it not
+//!   exit by itself.
 
 use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
@@ -112,7 +112,6 @@ trait Writer {
     fn stop(&mut self);
 }
 
-#[cfg(not(target_os = "windows"))]
 impl Writer for std::process::Child {
     fn exited(&mut self) -> Option<String> {
         match self.try_wait() {
@@ -127,9 +126,9 @@ impl Writer for std::process::Child {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
 fn spawn(exe: &Path) -> std::io::Result<std::process::Child> {
-    // Standalone builds print the help and exit by themselves, with no window.
+    // The standalone player prints the help and exits by itself, with no
+    // window (on Windows it is a GUI-subsystem program: no console either).
     std::process::Command::new(exe)
         .arg("-h")
         .stdout(std::process::Stdio::null())
@@ -137,124 +136,17 @@ fn spawn(exe: &Path) -> std::io::Result<std::process::Child> {
         .spawn()
 }
 
-#[cfg(target_os = "windows")]
-fn spawn(exe: &Path) -> std::io::Result<hidden_desktop::HiddenProcess> {
-    hidden_desktop::HiddenProcess::spawn(exe, "-h")
-}
-
-/// Windows: run a GUI process on a desktop of its own, created for it and
-/// never switched to, so whatever window it opens — here the help
-/// `MessageBox` — is never seen.
-#[cfg(target_os = "windows")]
-mod hidden_desktop {
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::Path;
-    use windows::Win32::Foundation::{CloseHandle, GENERIC_ALL, WAIT_OBJECT_0};
-    use windows::Win32::System::StationsAndDesktops::{
-        CloseDesktop, CreateDesktopW, DESKTOP_CONTROL_FLAGS, HDESK,
-    };
-    use windows::Win32::System::Threading::{
-        CreateProcessW, GetExitCodeProcess, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
-        STARTUPINFOW, TerminateProcess, WaitForSingleObject,
-    };
-    use windows::core::{PCWSTR, PWSTR};
-
-    fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
-        s.encode_wide().chain(Some(0)).collect()
-    }
-
-    pub struct HiddenProcess {
-        desktop: HDESK,
-        info: PROCESS_INFORMATION,
-    }
-
-    impl HiddenProcess {
-        pub fn spawn(exe: &Path, args: &str) -> std::io::Result<Self> {
-            let name = format!("PinReady-vpx-ini-{}", std::process::id());
-            let mut desktop_name = wide(std::ffi::OsStr::new(&name));
-            let exe_w = wide(exe.as_os_str());
-            // CreateProcessW may write into the command line buffer.
-            let mut command_line = wide(std::ffi::OsStr::new(&format!(
-                "\"{}\" {args}",
-                exe.display()
-            )));
-            unsafe {
-                let desktop = CreateDesktopW(
-                    PCWSTR(desktop_name.as_ptr()),
-                    PCWSTR::null(),
-                    None,
-                    DESKTOP_CONTROL_FLAGS(0),
-                    GENERIC_ALL.0,
-                    None,
-                )
-                .map_err(std::io::Error::other)?;
-                let startup = STARTUPINFOW {
-                    cb: std::mem::size_of::<STARTUPINFOW>() as u32,
-                    // A bare name (no backslash) is a desktop of this
-                    // process's own window station.
-                    lpDesktop: PWSTR(desktop_name.as_mut_ptr()),
-                    ..Default::default()
-                };
-                let mut info = PROCESS_INFORMATION::default();
-                if let Err(e) = CreateProcessW(
-                    PCWSTR(exe_w.as_ptr()),
-                    Some(PWSTR(command_line.as_mut_ptr())),
-                    None,
-                    None,
-                    false,
-                    PROCESS_CREATION_FLAGS(0),
-                    None,
-                    PCWSTR::null(),
-                    &startup,
-                    &mut info,
-                ) {
-                    let _ = CloseDesktop(desktop);
-                    return Err(std::io::Error::other(e));
-                }
-                Ok(Self { desktop, info })
-            }
-        }
-    }
-
-    impl super::Writer for HiddenProcess {
-        fn exited(&mut self) -> Option<String> {
-            unsafe {
-                if WaitForSingleObject(self.info.hProcess, 0) != WAIT_OBJECT_0 {
-                    return None;
-                }
-                let mut code = 0u32;
-                let _ = GetExitCodeProcess(self.info.hProcess, &mut code);
-                Some(format!("exit code: {code}"))
-            }
-        }
-
-        fn stop(&mut self) {
-            unsafe {
-                if WaitForSingleObject(self.info.hProcess, 0) != WAIT_OBJECT_0 {
-                    let _ = TerminateProcess(self.info.hProcess, 1);
-                    let _ = WaitForSingleObject(self.info.hProcess, 5000);
-                }
-            }
-        }
-    }
-
-    impl Drop for HiddenProcess {
-        fn drop(&mut self) {
-            unsafe {
-                let _ = CloseHandle(self.info.hThread);
-                let _ = CloseHandle(self.info.hProcess);
-                // The desktop goes away with its last handle and its last
-                // thread, so this is safe even if VPX were still running.
-                let _ = CloseDesktop(self.desktop);
-            }
-        }
-    }
-}
-
 /// Run the rewrite (blocking, call it off the UI thread). True when the ini
 /// was rewritten by VPX and exists afterwards; false when it was skipped or
 /// failed, in which case the file on disk is the one PinReady already holds.
 pub fn run(exe: &Path, ini: &Path) -> bool {
+    if cfg!(target_os = "windows") && crate::updater::is_windows_editor_build(exe) {
+        log::info!(
+            "{} is the Windows editor build: not running `-h` (it would wait on a message box)",
+            exe.display()
+        );
+        return false;
+    }
     let exe_tag = crate::updater::query_vpx_version(&exe.to_string_lossy());
     let saved_by = crate::config::VpxConfig::load(Some(ini))
         .ok()
