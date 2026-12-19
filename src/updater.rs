@@ -243,45 +243,78 @@ pub fn check_latest_release(repo: &str) -> Result<ReleaseInfo> {
         .context("Missing tag_name in release")?
         .to_string();
 
-    // Find the matching asset for this platform by pattern
-    // Assets may have different version numbers than the release tag,
-    // so we match on the platform/arch/extension suffix.
-    let (platform, arch) = platform_arch();
-    let ext = artifact_extension();
-    let suffix = format!("-{platform}-{arch}-Release.{ext}");
-    let prefix = "VPinballX_BGFX-";
-
     let assets = json["assets"]
         .as_array()
         .context("Missing assets in release")?;
+    let names: Vec<&str> = assets.iter().filter_map(|a| a["name"].as_str()).collect();
 
-    for asset in assets {
-        let name = asset["name"].as_str().unwrap_or_default();
-        if name.starts_with(prefix) && name.ends_with(&suffix) {
-            let url = asset["browser_download_url"]
-                .as_str()
-                .context("Missing download URL")?
-                .to_string();
-            let size = asset["size"].as_u64().unwrap_or(0);
+    let (platform, arch) = platform_arch();
+    let ext = artifact_extension();
+    let Some(name) = pick_vpx_asset(&names, platform, arch, ext) else {
+        bail!(
+            "No matching asset for this platform (expected: *-{platform}-{arch}-Release.{ext}). \
+             Available: {}",
+            names.join(", ")
+        );
+    };
+    let asset = assets
+        .iter()
+        .find(|a| a["name"].as_str() == Some(name))
+        .context("Asset vanished from the release")?;
+    let url = asset["browser_download_url"]
+        .as_str()
+        .context("Missing download URL")?
+        .to_string();
+    let size = asset["size"].as_u64().unwrap_or(0);
 
-            return Ok(ReleaseInfo {
-                tag,
-                asset_name: name.to_string(),
-                asset_url: url,
-                asset_size: size,
-            });
-        }
-    }
+    Ok(ReleaseInfo {
+        tag,
+        asset_name: name.to_string(),
+        asset_url: url,
+        asset_size: size,
+    })
+}
 
-    bail!(
-        "No matching asset for this platform (expected: {prefix}*{suffix}). \
-         Available: {}",
-        assets
-            .iter()
-            .filter_map(|a| a["name"].as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    )
+/// The release asset to install on `platform`/`arch`, among `names`.
+///
+/// Visual Pinball's CI has named its builds two ways:
+///
+/// - until December 2026 (and still on the PinReady fork):
+///   `VPinballX_BGFX-{ver}-{platform}-{arch}-Release.{ext}`, plus
+///   `VPinballX_GL-…` and, on Windows, a `…-windows-standalone-x64-…` build;
+/// - from upstream a59e92852 on: `VPinballX-{ver}-{platform}-{arch}-…` for the
+///   main build, `VPinballX-Legacy_BGFX-…` and `VPinballX-Legacy_GL-…` for the
+///   Windows editor builds — and `VPinballX-{ver}-windows-x64-…` now *is* the
+///   Windows standalone build.
+///
+/// The same build is picked under both schemes: the BGFX build everywhere,
+/// which on Windows is the editor build (`VPinballX_BGFX-…-windows-x64`, now
+/// `VPinballX-Legacy_BGFX-…-windows-x64`), never the standalone one. Asset
+/// versions may differ from the release tag, so only the prefix and the
+/// platform suffix are matched.
+fn pick_vpx_asset<'a>(names: &[&'a str], platform: &str, arch: &str, ext: &str) -> Option<&'a str> {
+    // On ARM boards `platform_arch` gives the whole `rpi-linux-aarch64`
+    // triple as the arch: the platform is already in it.
+    let target = if arch.contains(&format!("{platform}-")) {
+        arch.to_owned()
+    } else {
+        format!("{platform}-{arch}")
+    };
+    let suffix = format!("-{target}-Release.{ext}");
+    let prefixes: &[&str] = if platform == "windows" {
+        &["VPinballX_BGFX-", "VPinballX-Legacy_BGFX-"]
+    } else {
+        &["VPinballX_BGFX-", "VPinballX-"]
+    };
+    prefixes.iter().find_map(|prefix| {
+        names.iter().copied().find(|name| {
+            name.ends_with(&suffix)
+                && name
+                    .strip_prefix(prefix)
+                    // `VPinballX-` is also the start of `VPinballX-Legacy_*`.
+                    .is_some_and(|rest| !rest.starts_with("Legacy_"))
+        })
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -892,6 +925,138 @@ mod version_tests {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    /// Le-Syl21/vpinball v10.9.0-7128-0486bac18: the old asset names.
+    const OLD_ASSETS: &[&str] = &[
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-android-mobile-Release.apk",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-android-quest-Release.apk",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-ios-Release.ipa",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-linux-x64-Release.tar.gz",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-macos-arm64-Release.dmg",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-macos-x64-Release.dmg",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-rk3588-linux-aarch64-Release.tar.gz",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-rpi-linux-aarch64-Release.tar.gz",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-wasm-Release.zip",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-standalone-x64-Release.zip",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x64-Release.zip",
+        "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x86-Release.zip",
+        "VPinballX_GL-10.9.0-7128-0486bac18-windows-x64-Release.zip",
+        "VPinballX_GL-10.9.0-7128-0486bac18-windows-x86-Release.zip",
+    ];
+
+    /// vpinball/vpinball v10.9.0-7328-01908a0fb: the new asset names.
+    const NEW_ASSETS: &[&str] = &[
+        "VPinballX-10.9.0-7328-01908a0fb-android-mobile-Release.aab",
+        "VPinballX-10.9.0-7328-01908a0fb-android-mobile-Release.apk",
+        "VPinballX-10.9.0-7328-01908a0fb-android-quest-Release.aab",
+        "VPinballX-10.9.0-7328-01908a0fb-android-quest-Release.apk",
+        "VPinballX-10.9.0-7328-01908a0fb-ios-Release.ipa",
+        "VPinballX-10.9.0-7328-01908a0fb-linux-x64-Release.tar.gz",
+        "VPinballX-10.9.0-7328-01908a0fb-macos-arm64-Release.dmg",
+        "VPinballX-10.9.0-7328-01908a0fb-macos-x64-Release.dmg",
+        "VPinballX-10.9.0-7328-01908a0fb-rk3588-linux-aarch64-Release.tar.gz",
+        "VPinballX-10.9.0-7328-01908a0fb-rpi-linux-aarch64-Release.tar.gz",
+        "VPinballX-10.9.0-7328-01908a0fb-wasm-Release.zip",
+        "VPinballX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+        "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+        "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x86-Release.zip",
+        "VPinballX-Legacy_GL-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+        "VPinballX-Legacy_GL-10.9.0-7328-01908a0fb-windows-x86-Release.zip",
+    ];
+
+    /// Every platform PinReady installs Visual Pinball on, with the build
+    /// it gets under the old and the new naming.
+    const PLATFORMS: &[(&str, &str, &str, &str, &str)] = &[
+        (
+            "linux",
+            "x64",
+            "tar.gz",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-linux-x64-Release.tar.gz",
+            "VPinballX-10.9.0-7328-01908a0fb-linux-x64-Release.tar.gz",
+        ),
+        (
+            "linux",
+            "rpi-linux-aarch64",
+            "tar.gz",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-rpi-linux-aarch64-Release.tar.gz",
+            "VPinballX-10.9.0-7328-01908a0fb-rpi-linux-aarch64-Release.tar.gz",
+        ),
+        (
+            "linux",
+            "rk3588-linux-aarch64",
+            "tar.gz",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-rk3588-linux-aarch64-Release.tar.gz",
+            "VPinballX-10.9.0-7328-01908a0fb-rk3588-linux-aarch64-Release.tar.gz",
+        ),
+        (
+            "macos",
+            "arm64",
+            "dmg",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-macos-arm64-Release.dmg",
+            "VPinballX-10.9.0-7328-01908a0fb-macos-arm64-Release.dmg",
+        ),
+        (
+            "macos",
+            "x64",
+            "dmg",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-macos-x64-Release.dmg",
+            "VPinballX-10.9.0-7328-01908a0fb-macos-x64-Release.dmg",
+        ),
+        (
+            "windows",
+            "x64",
+            "zip",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x64-Release.zip",
+            "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+        ),
+        (
+            "windows",
+            "x86",
+            "zip",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-x86-Release.zip",
+            "VPinballX-Legacy_BGFX-10.9.0-7328-01908a0fb-windows-x86-Release.zip",
+        ),
+    ];
+
+    #[test]
+    fn the_same_build_is_picked_under_both_namings() {
+        for &(platform, arch, ext, old, new) in PLATFORMS {
+            assert_eq!(
+                pick_vpx_asset(OLD_ASSETS, platform, arch, ext),
+                Some(old),
+                "old naming, {platform} {arch}"
+            );
+            assert_eq!(
+                pick_vpx_asset(NEW_ASSETS, platform, arch, ext),
+                Some(new),
+                "new naming, {platform} {arch}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_windows_standalone_build_is_never_picked() {
+        // Upstream's new `VPinballX-…-windows-x64` is the standalone build.
+        let only_standalone = [
+            "VPinballX-10.9.0-7328-01908a0fb-windows-x64-Release.zip",
+            "VPinballX_BGFX-10.9.0-7128-0486bac18-windows-standalone-x64-Release.zip",
+        ];
+        assert_eq!(
+            pick_vpx_asset(&only_standalone, "windows", "x64", "zip"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_current_platform_has_a_build_in_both_namings() {
+        let (platform, arch) = platform_arch();
+        if platform == "unknown" || arch == "unknown" {
+            return;
+        }
+        let ext = artifact_extension();
+        assert!(pick_vpx_asset(OLD_ASSETS, platform, arch, ext).is_some());
+        assert!(pick_vpx_asset(NEW_ASSETS, platform, arch, ext).is_some());
+    }
 
     #[test]
     fn default_fork_repo_is_set() {
