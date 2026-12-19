@@ -405,7 +405,7 @@ impl App {
         if !show_header {
             center.set_invisible();
         }
-        center.label(egui::RichText::new("🔍").size(h_size));
+        center.label(egui::RichText::new("🔎").size(h_size));
         // Scoped visuals tweak — thicker + lighter bg_stroke so the search
         // frame is visible on glossy / bright pincab playfields. The default
         // inactive stroke is gray(60), which washes out; we force a brighter

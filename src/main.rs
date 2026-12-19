@@ -21,6 +21,7 @@ mod display_id;
 mod display_reconcile;
 mod dof_attract;
 mod edid;
+mod fonts;
 mod headtracking_install;
 mod i18n;
 mod inputs;
@@ -882,25 +883,8 @@ fn run_eframe_for_mode(mode: app::AppMode) -> Result<()> {
                     .take()
                     .ok_or("PinReady was already started")?;
                 app::install_quit_signal(&cc.egui_ctx);
-                // Load Noto fonts for non-Latin scripts (Arabic, CJK, Devanagari, Thai, etc.)
-                let noto_fonts = noto_fonts_dl::load_fonts();
-                if !noto_fonts.is_empty() {
-                    let font_count = noto_fonts.len();
-                    let mut font_defs = egui::FontDefinitions::default();
-                    for (name, data) in noto_fonts {
-                        font_defs
-                            .families
-                            .entry(egui::FontFamily::Proportional)
-                            .or_default()
-                            .push(name.clone());
-                        font_defs.font_data.insert(
-                            name.clone(),
-                            std::sync::Arc::new(egui::FontData::from_owned(data.clone())),
-                        );
-                    }
-                    cc.egui_ctx.set_fonts(font_defs);
-                    log::info!("Loaded {} Noto font(s) for non-Latin scripts", font_count);
-                }
+                // Noto for every script, symbol and emoji the UI draws.
+                fonts::install(&cc.egui_ctx);
                 // Bump the UI beyond egui's default sizing. Composes with the
                 // OS-reported DPI scale (native_pixels_per_point), so HiDPI is
                 // still honored — this is an additional user-level zoom.
@@ -919,14 +903,14 @@ fn run_eframe_for_mode(mode: app::AppMode) -> Result<()> {
                 // Register the egui-rotate plugin unconditionally. It owns
                 // per-viewport input rotation, output rotation and the
                 // software cursor. Registered even when the initial rotation
-                // is `None` — the topbar `↻` button flips rotation live and
+                // is `None` — the topbar `⭮` button flips rotation live and
                 // needs the plugin already on the Context to take effect.
                 // Passthrough cost is negligible with `Rotation::None`.
                 //
                 // The `SoftwareCursor` is also attached unconditionally: the
                 // plugin only activates it when a viewport is rotated, so
                 // wizard/desktop launcher run with the OS cursor until the
-                // user clicks ↻. From that click on, the cursor rotates
+                // user clicks ⭮. From that click on, the cursor rotates
                 // along with the UI — the OS pointer is upright and would
                 // fight the visible axes otherwise.
                 //
@@ -1077,7 +1061,7 @@ fn build_viewport(
     }
 
     let mut want_kiosk_cursor = false;
-    // A rotation the user picked with the `↻` button outlives the run that
+    // A rotation the user picked with the `⭮` button outlives the run that
     // set it. Cabinet mode still defaults to CW90 — a playfield lying flat
     // under a landscape monitor — but an explicit choice wins over the
     // guess, in the wizard as well as in the launcher.

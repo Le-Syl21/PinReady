@@ -132,7 +132,7 @@ fn default_zoom(mode: AppMode, native_pixels_per_point: f32) -> f32 {
     (base / native_pixels_per_point.max(1.0)).max(1.0)
 }
 
-/// The rotation the user picked with the `↻` button, as stored in the DB.
+/// The rotation the user picked with the `⭮` button, as stored in the DB.
 /// Kept as degrees so the value reads for itself in a sqlite dump.
 fn rotation_to_db(rotation: egui_rotate::Rotation) -> &'static str {
     match rotation {
@@ -569,7 +569,7 @@ pub struct App {
     /// The UI zoom last stored for this mode; `None` until the first frame
     /// knows the screen's DPI scale (see `sync_zoom`).
     zoom_saved: Option<f32>,
-    // About window visibility, driven by the ℹ toolbar icon.
+    // About window visibility, driven by the 🛈 toolbar icon.
     about_open: bool,
     // Two-step VPX launch state on Wayland: `Some((path, requested_at))`
     // when the user has clicked a table and PinReady sent
@@ -1322,7 +1322,7 @@ impl App {
 
     /// Frame-less icon buttons for the wizard/launcher headers:
     /// - Magnifier − / +: the UI zoom (stored per mode by `sync_zoom`).
-    /// - Theme cycle: System (🌗) → Light (☀) → Dark (🌙) → System.
+    /// - Theme cycle: System (🌗) → Light (🌞) → Dark (🌙) → System.
     /// - Rotation cycle: None → CW90 → CW180 → CW270 → None. Drives the
     ///   `RotationPlugin` so the root viewport rotates live — makes the
     ///   wizard readable when the operator is standing off-axis from a
@@ -1338,14 +1338,14 @@ impl App {
         // Magnifier: the same steps as Ctrl - / Ctrl + (egui's gui_zoom).
         let zoom_pct = (ctx.zoom_factor() * 100.0).round();
         if ui
-            .add(egui::Button::new(egui::RichText::new("🔍−").size(icon_size)).frame(false))
+            .add(egui::Button::new(egui::RichText::new("🔎−").size(icon_size)).frame(false))
             .on_hover_text(t!("toolbar_zoom_out", pct = zoom_pct).to_string())
             .clicked()
         {
             egui::gui_zoom::zoom_out(ctx);
         }
         if ui
-            .add(egui::Button::new(egui::RichText::new("🔍+").size(icon_size)).frame(false))
+            .add(egui::Button::new(egui::RichText::new("🔎+").size(icon_size)).frame(false))
             .on_hover_text(t!("toolbar_zoom_in", pct = zoom_pct).to_string())
             .clicked()
         {
@@ -1357,7 +1357,7 @@ impl App {
                 ("🌗", t!("toolbar_theme_auto"), egui::ThemePreference::Light)
             }
             egui::ThemePreference::Light => {
-                ("☀", t!("toolbar_theme_light"), egui::ThemePreference::Dark)
+                ("🌞", t!("toolbar_theme_light"), egui::ThemePreference::Dark)
             }
             egui::ThemePreference::Dark => (
                 "🌙",
@@ -1384,7 +1384,7 @@ impl App {
             egui_rotate::Rotation::CW270 => "270°",
         };
         let rot_resp = ui
-            .add(egui::Button::new(egui::RichText::new("↻").size(icon_size)).frame(false))
+            .add(egui::Button::new(egui::RichText::new("⭮").size(icon_size)).frame(false))
             .on_hover_text(t!("toolbar_rotate_next", deg = rot_deg).to_string());
         if rot_resp.clicked() {
             self.rotation = next_rotation;
@@ -1401,10 +1401,10 @@ impl App {
             ctx.request_repaint();
         }
 
-        // ℹ — About box. Also the only place the launcher exposes the
+        // 🛈 — About box. Also the only place the launcher exposes the
         // version number now that the header label was dropped.
         let info_resp = ui
-            .add(egui::Button::new(egui::RichText::new("ℹ").size(icon_size)).frame(false))
+            .add(egui::Button::new(egui::RichText::new("🛈").size(icon_size)).frame(false))
             .on_hover_text(t!("toolbar_about").to_string());
         if info_resp.clicked() {
             self.about_open = true;
@@ -1412,7 +1412,7 @@ impl App {
     }
 
     /// Modal-ish About window: version, homepage, license, credits. Opens
-    /// from the ℹ icon in the topbar; also serves as the version display
+    /// from the 🛈 icon in the topbar; also serves as the version display
     /// since the header no longer prints it.
     pub(super) fn render_about_window(&mut self, ctx: &egui::Context) {
         if !self.about_open {

@@ -25,9 +25,7 @@ video = ["dep:ffmpeg-next", "dep:ffmpeg-sys-next"]
 libloading = "0.8"
 # UI
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "links", "wayland", "x11"] }
-# The emoji glyphs the UI uses (🔍 🌗 🌙 ↻ ℹ…) left the default fonts in
-# egui 0.37; this feature puts NotoEmoji and emoji-icon-font back.
-egui = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+egui = "0.38"
 egui_extras = { version = "0.38", features = ["image", "file"] }
 
 # Display / Input
@@ -87,8 +85,11 @@ time = { version = "0.3", features = ["local-offset", "formatting", "macros"] }
 # Internationalization
 rust-i18n = "4"
 
-# Fonts for non-Latin scripts (Arabic, CJK, Devanagari, Thai, etc.)
-noto-fonts-dl = { version = "0.1.8", features = ["ar", "hi", "bn", "zh", "zh_tw", "ja", "ko", "th", "ur", "vi"] }
+# Every UI font: the Noto Sans Latin base (default features), the non-Latin
+# scripts of our locales, Noto Color Emoji (zsye) for the pictographs
+# (🔍 🌐 📁 …) and Noto Sans Symbols 2 (zsym2) for the marks drawn in a text
+# color (⚠ ✔ ★ ● ─ …). Installed by `fonts::install`.
+noto-fonts-dl = { version = "0.2", features = ["egui", "ar", "hi", "bn", "zh", "zh_tw", "ja", "ko", "th", "ur", "vi", "zsye", "zsym2"] }
 
 # Platform directories (data, config, home)
 dirs = "7"
@@ -144,7 +145,7 @@ egui-rotate = { version = "5.0", features = ["software-cursor"] }
 # Registered as an egui Plugin from `main.rs`. Replaces the old eframe kiosk
 # routing that used to live in the egui fork.
 egui-keyfunnel = "0.4"
-piaf = "0.9"
+piaf = "0.10"
 
 [target.'cfg(windows)'.build-dependencies]
 winres = { version = "0.1", optional = true }
