@@ -227,15 +227,17 @@ impl VpxConfig {
         self.set_i32("Player", "BGSet", mode);
     }
 
-    /// The `[TableOverride]` key holding the projection mode of a given view
-    /// set. VPX keeps one per set and picks it from `BGSet`
-    /// (`ViewSetup::ApplyTableOverrideSettings`), so writing the wrong one is
-    /// a silent no-op.
-    fn projection_mode_key(view_mode: i32) -> &'static str {
+    /// The `[TableOverride]` keys holding the projection mode of the view
+    /// set(s) a `BGSet` can select. VPX keeps one mode per set and picks the
+    /// set in `PinTable::UpdateCurrentBGSet`, so writing the wrong key is a
+    /// silent no-op: 0 = Full Single Screen when the table enables it, the
+    /// desktop set otherwise (both are written), 1 = cabinet, 2 = desktop
+    /// with FSS disabled.
+    fn projection_mode_keys(view_mode: i32) -> &'static [&'static str] {
         match view_mode {
-            0 => "ViewDTMode",
-            2 => "ViewFSSMode",
-            _ => "ViewCabMode",
+            0 => &["ViewDTMode", "ViewFSSMode"],
+            1 => &["ViewCabMode"],
+            _ => &["ViewDTMode"],
         }
     }
 
@@ -247,7 +249,27 @@ impl VpxConfig {
     /// even though Window is VPX's own default for the cabinet set — when the
     /// key is absent each table's saved mode wins instead.
     pub fn set_window_projection(&mut self, view_mode: i32) {
-        self.set_i32("TableOverride", Self::projection_mode_key(view_mode), 2);
+        for key in Self::projection_mode_keys(view_mode) {
+            self.set_i32("TableOverride", key, 2);
+        }
+    }
+
+    /// Defaults PinReady wants from VPX 10.9 on every machine it set up,
+    /// applied to an existing ini without touching what the user chose:
+    ///
+    /// - `[Frontend] SetupDone`: VPX's own first-run wizard opens on top of
+    ///   every table until it is finished or dismissed with "Don't ask
+    ///   again". PinReady is the machine setup, so it is marked done.
+    /// - `[Player] CabinetAutofitMode` = 2 (Fit Screen) in cabinet mode, while
+    ///   the key is still unset: each table is fitted to the screen at
+    ///   startup, which also switches it to the Window projection. An
+    ///   explicit value (Manual or Fit Table, set in VPX's menu) is kept.
+    pub fn apply_vpx_defaults(&mut self) {
+        self.set_i32("Frontend", "SetupDone", 1);
+        let cabinet = self.get_i32("Player", "BGSet") == Some(1);
+        if cabinet && self.get_i32("Player", "CabinetAutofitMode").is_none() {
+            self.set_i32("Player", "CabinetAutofitMode", 2);
+        }
     }
 
     // --- Input mapping ---
@@ -442,11 +464,42 @@ mod tests {
         // VPX keeps one projection mode per view set and reads the one that
         // matches BGSet, so head tracking must land on the right key or it
         // changes nothing at all.
-        for (bg_set, key) in [(0, "ViewDTMode"), (1, "ViewCabMode"), (2, "ViewFSSMode")] {
+        for (bg_set, keys) in [
+            (0, &["ViewDTMode", "ViewFSSMode"][..]),
+            (1, &["ViewCabMode"][..]),
+            (2, &["ViewDTMode"][..]),
+        ] {
             let mut cfg = config_from_str("");
             cfg.set_window_projection(bg_set);
-            assert_eq!(cfg.get_i32("TableOverride", key), Some(2), "BGSet {bg_set}");
+            for key in ["ViewDTMode", "ViewFSSMode", "ViewCabMode"] {
+                let want = keys.contains(&key).then_some(2);
+                assert_eq!(
+                    cfg.get_i32("TableOverride", key),
+                    want,
+                    "BGSet {bg_set} {key}"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn vpx_defaults_skip_the_wizard_and_fit_cabinet_tables() {
+        // Unset (VPX writes `Key =` for a default) → Fit Screen in cabinet
+        let mut cfg = config_from_str("[Player]\nBGSet = 1\nCabinetAutofitMode =\n");
+        cfg.apply_vpx_defaults();
+        assert_eq!(cfg.get_i32("Frontend", "SetupDone"), Some(1));
+        assert_eq!(cfg.get_i32("Player", "CabinetAutofitMode"), Some(2));
+
+        // A choice made in VPX's menu stays
+        let mut cfg = config_from_str("[Player]\nBGSet = 1\nCabinetAutofitMode = 0\n");
+        cfg.apply_vpx_defaults();
+        assert_eq!(cfg.get_i32("Player", "CabinetAutofitMode"), Some(0));
+
+        // Desktop: no fitting (VPX only fits the cabinet view anyway)
+        let mut cfg = config_from_str("[Player]\nBGSet = 0\n");
+        cfg.apply_vpx_defaults();
+        assert_eq!(cfg.get_i32("Player", "CabinetAutofitMode"), None);
+        assert_eq!(cfg.get_i32("Frontend", "SetupDone"), Some(1));
     }
 
     #[test]

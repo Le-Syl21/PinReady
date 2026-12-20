@@ -449,10 +449,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (مطلوب لطاولات ROM)
     │   └── nvram/<rom>.nv            <- بيانات الحفظ (تُنشأ تلقائياً)
     ├── pupvideos/<rom>/              <- فيديوهات PinUp Player (اختياري)
-    ├── serum/<rom>/<rom>.crz         <- تلوين DMD بصيغة Serum (اختياري)
+    ├── serum/<rom>/<rom>.cROMc       <- تلوين DMD بصيغة Serum (اختياري)
     ├── vni/<rom>/<rom>.vni + .pal    <- تلوين DMD بصيغة VNI (اختياري)
     └── medias/                       <- وسائط الواجهة (اختياري)"""
-tables_formats_supported = "🛈 صيغ تلوين DMD المدعومة: Serum (.crz) و VNI (.vni + .pal)."
+tables_formats_supported = "🛈 صيغ تلوين DMD المدعومة: Serum (.cROMc) و VNI (.vni + .pal)."
 tables_formats_unsupported = " => الصيغ المملوكة مثل .pac غير مدعومة."
 tables_modifiable = "يمكن تغيير جميع الإعدادات أثناء اللعب عبر F12."
 tables_tips_patch_desc = "تحتاج بعض الطاولات إلى VBS patch لتشتغل على 10.9 standalone."

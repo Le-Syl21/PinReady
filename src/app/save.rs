@@ -67,6 +67,7 @@ impl App {
         }
 
         self.config.set_view_mode(self.view_mode);
+        self.config.apply_vpx_defaults();
 
         if self.disable_touch {
             self.config.set_i32("Player", "TouchOverlay", 0);

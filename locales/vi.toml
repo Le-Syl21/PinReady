@@ -449,10 +449,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (bắt buộc cho bàn có ROM)
     │   └── nvram/<rom>.nv            <- dữ liệu lưu (tự động tạo)
     ├── pupvideos/<rom>/              <- video PinUp Player (tùy chọn)
-    ├── serum/<rom>/<rom>.crz         <- tô màu DMD Serum (tùy chọn)
+    ├── serum/<rom>/<rom>.cROMc       <- tô màu DMD Serum (tùy chọn)
     ├── vni/<rom>/<rom>.vni + .pal    <- tô màu DMD VNI (tùy chọn)
     └── medias/                       <- media frontend (tùy chọn)"""
-tables_formats_supported = "🛈 Định dạng tô màu DMD được hỗ trợ: Serum (.crz) và VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Định dạng tô màu DMD được hỗ trợ: Serum (.cROMc) và VNI (.vni + .pal)."
 tables_formats_unsupported = " => Các định dạng độc quyền như .pac không được hỗ trợ."
 tables_modifiable = "Mọi cài đặt có thể thay đổi trong game qua F12."
 tables_tips_patch_desc = "Một số bàn cần patch VBS để chạy trên 10.9 standalone."

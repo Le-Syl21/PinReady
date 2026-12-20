@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME-ROM (obligatorisk för ROM-bord)
     │   └── nvram/<rom>.nv            <- sparad data (skapas automatiskt)
     ├── pupvideos/<rom>/              <- PinUp Player-videor (valfri)
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD-färgläggning (valfri)
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD-färgläggning (valfri)
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD-färgläggning (valfri)
     └── medias/                       <- frontend-media (valfri)"""
-tables_formats_supported = "🛈 DMD-färgläggningsformat som stöds: Serum (.crz) och VNI (.vni + .pal)."
+tables_formats_supported = "🛈 DMD-färgläggningsformat som stöds: Serum (.cROMc) och VNI (.vni + .pal)."
 tables_formats_unsupported = " => Proprietära format som .pac stöds inte."
 tables_modifiable = "Alla inställningar kan ändras i spelet via F12."
 tables_tips_patch_desc = "Vissa bord behöver en VBS-patch för att fungera på 10.9 standalone."

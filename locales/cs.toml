@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (povinný pro ROM stoly)
     │   └── nvram/<rom>.nv            <- data uložení (vytvořeno automaticky)
     ├── pupvideos/<rom>/              <- videa PinUp Player (volitelné)
-    ├── serum/<rom>/<rom>.crz         <- kolorování DMD Serum (volitelné)
+    ├── serum/<rom>/<rom>.cROMc       <- kolorování DMD Serum (volitelné)
     ├── vni/<rom>/<rom>.vni + .pal    <- kolorování DMD VNI (volitelné)
     └── medias/                       <- frontendová média (volitelné)"""
-tables_formats_supported = "🛈 Podporované formáty kolorování DMD: Serum (.crz) a VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Podporované formáty kolorování DMD: Serum (.cROMc) a VNI (.vni + .pal)."
 tables_formats_unsupported = " => Proprietární formáty jako .pac nejsou podporovány."
 tables_modifiable = "Všechna nastavení lze změnit ve hře klávesou F12."
 tables_tips_patch_desc = "Některé stoly potřebují patch VBS, aby fungovaly na 10.9 standalone."

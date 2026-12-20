@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (ROM 테이블에 필수)
     │   └── nvram/<rom>.nv            <- 저장 데이터 (자동 생성)
     ├── pupvideos/<rom>/              <- PinUp Player 비디오 (선택)
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD 색상화 (선택)
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD 색상화 (선택)
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD 색상화 (선택)
     └── medias/                       <- 프런트엔드 미디어 (선택)"""
-tables_formats_supported = "🛈 지원되는 DMD 색상화 형식: Serum (.crz) 및 VNI (.vni + .pal)."
+tables_formats_supported = "🛈 지원되는 DMD 색상화 형식: Serum (.cROMc) 및 VNI (.vni + .pal)."
 tables_formats_unsupported = " => .pac 같은 독점 형식은 지원되지 않습니다."
 tables_modifiable = "모든 설정은 F12로 게임 내에서 변경할 수 있습니다."
 tables_tips_patch_desc = "일부 테이블은 10.9 standalone에서 실행하려면 VBS 패치가 필요합니다."

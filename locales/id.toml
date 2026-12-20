@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (wajib untuk meja ROM)
     │   └── nvram/<rom>.nv            <- data simpanan (dibuat otomatis)
     ├── pupvideos/<rom>/              <- video PinUp Player (opsional)
-    ├── serum/<rom>/<rom>.crz         <- pewarnaan DMD Serum (opsional)
+    ├── serum/<rom>/<rom>.cROMc       <- pewarnaan DMD Serum (opsional)
     ├── vni/<rom>/<rom>.vni + .pal    <- pewarnaan DMD VNI (opsional)
     └── medias/                       <- media frontend (opsional)"""
-tables_formats_supported = "🛈 Format pewarnaan DMD yang didukung: Serum (.crz) dan VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Format pewarnaan DMD yang didukung: Serum (.cROMc) dan VNI (.vni + .pal)."
 tables_formats_unsupported = " => Format proprietari seperti .pac tidak didukung."
 tables_modifiable = "Semua pengaturan dapat diubah dalam game melalui F12."
 tables_tips_patch_desc = "Beberapa meja memerlukan patch VBS untuk berjalan di 10.9 standalone."

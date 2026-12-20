@@ -871,6 +871,7 @@ impl App {
             None
         } else {
             let d = crate::display_reconcile::choose_driver_and_reconcile(&mut config, &db);
+            config.apply_vpx_defaults();
             if let Err(e) = config.save() {
                 log::warn!("could not flush reconciled display config: {e}");
             }

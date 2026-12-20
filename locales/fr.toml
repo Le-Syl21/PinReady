@@ -493,10 +493,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- ROM PinMAME (requise pour tables à ROM)
     │   └── nvram/<rom>.nv            <- sauvegarde (auto-créée)
     ├── pupvideos/<rom>/              <- vidéos PinUp Player (optionnel)
-    ├── serum/<rom>/<rom>.crz         <- colorisation DMD Serum (optionnel)
+    ├── serum/<rom>/<rom>.cROMc       <- colorisation DMD Serum (optionnel)
     ├── vni/<rom>/<rom>.vni + .pal    <- colorisation DMD VNI (optionnel)
     └── medias/                       <- médias frontend (optionnel)"""
-tables_formats_supported = "🛈 Formats de colorisation DMD supportés : Serum (.crz) et VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Formats de colorisation DMD supportés : Serum (.cROMc) et VNI (.vni + .pal)."
 tables_formats_unsupported = " => Les formats propriétaires comme .pac ne sont pas supportés."
 tables_modifiable = "Tous les paramètres sont modifiables en jeu via F12."
 tables_tips_patch_desc = "Certaines tables nécessitent un patch VBS pour fonctionner sur 10.9 standalone."

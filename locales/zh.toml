@@ -449,10 +449,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM（ROM 球台必需）
     │   └── nvram/<rom>.nv            <- 存档数据（自动创建）
     ├── pupvideos/<rom>/              <- PinUp Player 视频（可选）
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD 上色（可选）
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD 上色（可选）
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD 上色（可选）
     └── medias/                       <- 前端媒体（可选）"""
-tables_formats_supported = "🛈 支持的 DMD 上色格式：Serum (.crz) 和 VNI (.vni + .pal)。"
+tables_formats_supported = "🛈 支持的 DMD 上色格式：Serum (.cROMc) 和 VNI (.vni + .pal)。"
 tables_formats_unsupported = " => 专有格式如 .pac 不受支持。"
 tables_modifiable = "所有设置均可通过 F12 在游戏内修改。"
 tables_tips_patch_desc = "部分球台需要 VBS 补丁才能在 10.9 standalone 上运行。"

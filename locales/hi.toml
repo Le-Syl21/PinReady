@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (ROM टेबलों के लिए आवश्यक)
     │   └── nvram/<rom>.nv            <- सेव डेटा (स्वचालित रूप से बनता है)
     ├── pupvideos/<rom>/              <- PinUp Player वीडियो (वैकल्पिक)
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD रंगाई (वैकल्पिक)
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD रंगाई (वैकल्पिक)
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD रंगाई (वैकल्पिक)
     └── medias/                       <- frontend मीडिया (वैकल्पिक)"""
-tables_formats_supported = "🛈 समर्थित DMD रंगाई प्रारूप: Serum (.crz) और VNI (.vni + .pal)।"
+tables_formats_supported = "🛈 समर्थित DMD रंगाई प्रारूप: Serum (.cROMc) और VNI (.vni + .pal)।"
 tables_formats_unsupported = " => .pac जैसे मालिकाना प्रारूप समर्थित नहीं हैं।"
 tables_modifiable = "सभी सेटिंग्स F12 से इन-गेम बदली जा सकती हैं।"
 tables_tips_patch_desc = "कुछ टेबलों को 10.9 standalone पर चलाने के लिए VBS patch की आवश्यकता होती है।"

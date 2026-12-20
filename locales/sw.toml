@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (inahitajika kwa meza za ROM)
     │   └── nvram/<rom>.nv            <- data ya kuhifadhi (hutengenezwa kiotomatiki)
     ├── pupvideos/<rom>/              <- video za PinUp Player (hiari)
-    ├── serum/<rom>/<rom>.crz         <- upakaji rangi wa DMD Serum (hiari)
+    ├── serum/<rom>/<rom>.cROMc       <- upakaji rangi wa DMD Serum (hiari)
     ├── vni/<rom>/<rom>.vni + .pal    <- upakaji rangi wa DMD VNI (hiari)
     └── medias/                       <- vyombo vya habari vya frontend (hiari)"""
-tables_formats_supported = "🛈 Fomati za upakaji rangi wa DMD zinazoungwa mkono: Serum (.crz) na VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Fomati za upakaji rangi wa DMD zinazoungwa mkono: Serum (.cROMc) na VNI (.vni + .pal)."
 tables_formats_unsupported = " => Fomati za umiliki kama .pac haziungwa mkono."
 tables_modifiable = "Mipangilio yote inaweza kubadilishwa ndani ya mchezo kupitia F12."
 tables_tips_patch_desc = "Baadhi ya meza zinahitaji VBS patch ili zifanye kazi kwenye 10.9 standalone."

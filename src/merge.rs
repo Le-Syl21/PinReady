@@ -76,7 +76,7 @@ const INDEXED_EXTS: &[&str] = &[
     "zip",
     "nv",
     "cfg",
-    "crz",
+    "cromc",
 ];
 
 /// Tables VPX and VPinMAME ship themselves. An old drive holds one copy
@@ -378,7 +378,7 @@ impl AssetKind {
             AssetKind::PovIni => "POV.ini",
             AssetKind::AltSound => "altsound",
             AssetKind::AltColorVni => "altcolor (.vni)",
-            AssetKind::Serum => "serum (.crz)",
+            AssetKind::Serum => "serum (.cROMc)",
             AssetKind::PupPack => "pup pack",
             AssetKind::Nvram => "nvram",
             AssetKind::Cfg => "cfg",
@@ -984,7 +984,7 @@ fn process_table(
         sink.skip(AssetKind::AltSound, SkipReason::SourceMissing);
     }
 
-    // 5. AltColor (.vni) and 6. Serum (.crz) — keyed by ROM, table name
+    // 5. AltColor (.vni) and 6. Serum (.cROMc) — keyed by ROM, table name
     // or any pGameName the script declares.
     let color_keys: Vec<String> = std::iter::once(ctx.rom.clone().unwrap_or_default())
         .chain(std::iter::once(ctx.base.clone()))
@@ -1005,19 +1005,26 @@ fn process_table(
         table_dir.join("vni").join(&primary_key),
     );
 
-    let crz = color_keys
+    // The Serum plugin (libserum 3) loads `serum/<rom>/<rom>.cROMc` only: a
+    // raw `.cRZ`/`.cROM` is ignored, so it is not worth carrying over.
+    let cromc = color_keys
         .iter()
-        .find_map(|key| index.file(&format!("{key}.crz"), &[], near))
+        .find_map(|key| index.file(&format!("{key}.cROMc"), &[], near))
         .or_else(|| {
             color_dir
                 .as_deref()
-                .and_then(|d| first_with_extension(d, "crz"))
+                .and_then(|d| first_with_extension(d, "cROMc"))
         });
-    if let Some(src) = crz {
-        let dst = table_dir.join("serum").join(
-            src.file_name()
-                .unwrap_or_else(|| std::ffi::OsStr::new("colorize.crz")),
-        );
+    if let Some(src) = cromc {
+        let rom = src
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&primary_key)
+            .to_string();
+        let dst = table_dir
+            .join("serum")
+            .join(&rom)
+            .join(format!("{rom}.cROMc"));
         sink.file(AssetKind::Serum, Some(src), dst);
     } else {
         sink.skip(AssetKind::Serum, SkipReason::SourceMissing);
@@ -1648,6 +1655,30 @@ mod run_tests {
         assert!(bundle.join(format!("music/{table}/theme.ogg")).is_file());
         // Copy leaves the collection untouched.
         assert!(source.join(format!("dump/tables/{table}.vpx")).is_file());
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&out);
+    }
+
+    /// The Serum plugin loads `serum/<rom>/<rom>.cROMc` only: the file lands
+    /// there, and a raw `.cRZ` (no longer loaded) is not carried over.
+    #[test]
+    fn serum_colorization_lands_in_its_rom_folder() {
+        let source = fresh_dir("serum-src");
+        let out = fresh_dir("serum-out");
+        let table = "Medieval Madness (Williams 1997)";
+        write(source.join(format!("tables/{table}.vpx")), b"stub");
+        write(
+            source.join(format!("tables/{table}.vbs")),
+            b"Const cGameName = \"mm_109c\"\n",
+        );
+        write(source.join("colorizations/mm_109c/mm_109c.cROMc"), b"c");
+        write(source.join("old/mm_109c.cRZ"), b"r");
+
+        let (report, _) = run_and_collect(config(&source, &out, MergeMode::Commit));
+        assert_eq!(report.tables_processed, 1);
+        let bundle = out.join(table);
+        assert!(bundle.join("serum/mm_109c/mm_109c.cROMc").is_file());
+        assert!(!bundle.join("serum/mm_109c.cRZ").exists());
         let _ = std::fs::remove_dir_all(&source);
         let _ = std::fs::remove_dir_all(&out);
     }

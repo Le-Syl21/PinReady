@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (ROM masaları için zorunlu)
     │   └── nvram/<rom>.nv            <- kayıt verisi (otomatik oluşturulur)
     ├── pupvideos/<rom>/              <- PinUp Player videoları (isteğe bağlı)
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD renklendirmesi (isteğe bağlı)
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD renklendirmesi (isteğe bağlı)
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD renklendirmesi (isteğe bağlı)
     └── medias/                       <- frontend medyası (isteğe bağlı)"""
-tables_formats_supported = "🛈 Desteklenen DMD renklendirme biçimleri: Serum (.crz) ve VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Desteklenen DMD renklendirme biçimleri: Serum (.cROMc) ve VNI (.vni + .pal)."
 tables_formats_unsupported = " => .pac gibi tescilli biçimler desteklenmez."
 tables_modifiable = "Tüm ayarlar oyun içinde F12 ile değiştirilebilir."
 tables_tips_patch_desc = "Bazı masaların 10.9 standalone'da çalışması için VBS patch gerekir."

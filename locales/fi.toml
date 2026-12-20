@@ -450,10 +450,10 @@ Tables/
     │   ├── roms/<rom>.zip            <- PinMAME ROM (pakollinen ROM-pöydille)
     │   └── nvram/<rom>.nv            <- tallennustiedot (luodaan automaattisesti)
     ├── pupvideos/<rom>/              <- PinUp Player -videot (valinnainen)
-    ├── serum/<rom>/<rom>.crz         <- Serum DMD -värjäys (valinnainen)
+    ├── serum/<rom>/<rom>.cROMc       <- Serum DMD -värjäys (valinnainen)
     ├── vni/<rom>/<rom>.vni + .pal    <- VNI DMD -värjäys (valinnainen)
     └── medias/                       <- frontend-media (valinnainen)"""
-tables_formats_supported = "🛈 Tuetut DMD-värjäysmuodot: Serum (.crz) ja VNI (.vni + .pal)."
+tables_formats_supported = "🛈 Tuetut DMD-värjäysmuodot: Serum (.cROMc) ja VNI (.vni + .pal)."
 tables_formats_unsupported = " => Omistusoikeudellisia muotoja kuten .pac ei tueta."
 tables_modifiable = "Kaikki asetukset voidaan muuttaa pelissä F12-näppäimellä."
 tables_tips_patch_desc = "Jotkut pöydät tarvitsevat VBS-paikan toimiakseen 10.9 standalonessa."

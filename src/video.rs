@@ -23,7 +23,7 @@ pub enum VideoSlot {
     /// the launcher video.
     Backglass,
     /// The DMD screen: `medias/dmd.mp4` (VPinMediaDB), else the frontend's
-    /// `(DMD) <name>.<ext>`.
+    /// `(ScoreView) <name>.<ext>` (VPX 10.9's name), `(DMD)` or `(FullDMD)`.
     Dmd,
 }
 
@@ -76,7 +76,10 @@ pub fn find_video(table_dir: &Path, slot: VideoSlot) -> Option<PathBuf> {
             .or_else(|| backglass_video(&medias))
             .or_else(|| named_video(&medias, "table")),
         VideoSlot::Backglass => backglass_video(&medias).or_else(|| launcher_video(&medias)),
-        VideoSlot::Dmd => named_video(&medias, "dmd").or_else(|| labelled_video(&medias, "(dmd)")),
+        VideoSlot::Dmd => named_video(&medias, "dmd")
+            .or_else(|| labelled_video(&medias, "(scoreview)"))
+            .or_else(|| labelled_video(&medias, "(dmd)"))
+            .or_else(|| labelled_video(&medias, "(fulldmd)")),
     }
 }
 
