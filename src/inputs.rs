@@ -76,13 +76,17 @@ impl CapturedInput {
 }
 
 /// Default keys older PinReady versions wrote for actions whose VPX default
-/// has since been dropped (VPX rev 6500+: "Don't overlay mapping for extended
-/// service & volume buttons"). PinReady used to append the default key to every
-/// mapping, so these sit in many inis; they are read as "no custom key".
+/// has since changed. PinReady appends the default key to every mapping, so
+/// these sit in many inis; they are read as "no custom key".
+/// - Service 5 and 7: dropped in VPX rev 6500+ ("Don't overlay mapping for
+///   extended service & volume buttons").
+/// - Extra Ball / Buy-In: moved from B to 2 in VPX 10.9.0 RC3, where B is
+///   VPinMAME's debug "add / remove ball" key again and cannot be remapped.
 pub fn legacy_default_scancode(setting_id: &str) -> Option<SDL_Scancode> {
     match setting_id {
         "Service5" => Some(SDL_SCANCODE_6),
         "Service7" => Some(SDL_SCANCODE_MINUS),
+        "ExtraBall" => Some(SDL_SCANCODE_B),
         _ => None,
     }
 }
@@ -470,7 +474,7 @@ pub fn default_actions() -> Vec<InputAction> {
         InputAction {
             setting_id: "ExtraBall",
             label: "input_extra_ball",
-            default_scancode: SDL_SCANCODE_B,
+            default_scancode: SDL_SCANCODE_2,
             essential: true,
             keyboard: None,
             joystick: None,
@@ -1327,6 +1331,20 @@ mod tests {
             Some(SDL_SCANCODE_MINUS.0)
         );
         assert!(legacy_default_scancode("LeftFlipper").is_none());
+    }
+
+    #[test]
+    fn extra_ball_moved_from_b_to_2() {
+        let a = action("ExtraBall");
+        assert_eq!(a.default_scancode.0, SDL_SCANCODE_2.0);
+        assert_eq!(
+            legacy_default_scancode("ExtraBall").map(|s| s.0),
+            Some(SDL_SCANCODE_B.0)
+        );
+        assert_eq!(
+            mapping_for_save(&a),
+            Some(format!("Key;{}", SDL_SCANCODE_2.0))
+        );
     }
 
     #[test]

@@ -1575,8 +1575,8 @@ impl App {
                 {
                     action.keyboard = None;
                 }
-                // The same goes for a default VPX has since dropped (Service5 on
-                // 6, Service7 on -: they overlapped Credit4 and Volume Down).
+                // The same goes for a default VPX has since changed (Service5 on
+                // 6 and Service7 on -: dropped; Extra Ball on B: now on 2).
                 if let Some(CapturedInput::Keyboard { scancode, .. }) = &action.keyboard
                     && inputs::legacy_default_scancode(action.setting_id) == Some(*scancode)
                 {
