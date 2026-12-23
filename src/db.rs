@@ -29,6 +29,8 @@ pub struct UserTable {
     pub start_count: u32,
     /// Total play time in seconds.
     pub run_time: u32,
+    /// Problems reported about the table (`table_problem`), oldest first.
+    pub problems: Vec<crate::problem_report::Problem>,
 }
 
 /// One row of `backglass_meta` (see the table's comment).
@@ -276,6 +278,19 @@ impl Database {
                 run_time    INTEGER NOT NULL DEFAULT 0
             );
 
+            -- Problems the player reported about a table, one row per kind
+            -- (see `problem_report.rs`). The versions and the log are filled
+            -- a moment later by a worker thread.
+            CREATE TABLE IF NOT EXISTS table_problem (
+                rel_path      TEXT    NOT NULL,
+                kind          TEXT    NOT NULL,
+                reported_at   INTEGER NOT NULL,
+                table_version TEXT    NOT NULL DEFAULT '',
+                vpx_version   TEXT    NOT NULL DEFAULT '',
+                log_file      TEXT    NOT NULL DEFAULT '',
+                PRIMARY KEY (rel_path, kind)
+            );
+
             -- Community ratings downloaded from VPinPlay, by VPS id: average
             -- (1 to 5) and number of ratings. Replaced as a whole at each
             -- refresh.
@@ -476,13 +491,95 @@ impl Database {
                     last_run: r.get(5)?,
                     start_count: r.get::<_, i64>(6)?.max(0) as u32,
                     run_time: r.get::<_, i64>(7)?.max(0) as u32,
+                    problems: Vec::new(),
                 },
             ))
         });
         if let Ok(rows) = rows {
             out.extend(rows.flatten());
         }
+        // newest first in the query, oldest first per table
+        for row in self.get_problem_rows().into_iter().rev() {
+            if let Some(p) = crate::problem_report::Problem::from_key(&row.kind) {
+                out.entry(row.rel_path).or_default().problems.push(p);
+            }
+        }
         out
+    }
+
+    /// Every reported problem, newest first, with the table's VPS link.
+    pub fn get_problem_rows(&self) -> Vec<crate::problem_report::ProblemRow> {
+        let Ok(mut stmt) = self.conn.prepare(
+            "SELECT p.rel_path, p.kind, p.reported_at, p.table_version, p.vpx_version,
+                    p.log_file, COALESCE(v.vps_id, ''), COALESCE(v.update_available, 0)
+             FROM table_problem p LEFT JOIN vps_link v ON v.rel_path = p.rel_path
+             ORDER BY p.reported_at DESC, p.rowid DESC",
+        ) else {
+            return Vec::new();
+        };
+        let rows = stmt.query_map([], |r| {
+            Ok(crate::problem_report::ProblemRow {
+                rel_path: r.get(0)?,
+                kind: r.get(1)?,
+                reported_at: r.get(2)?,
+                table_version: r.get(3)?,
+                vpx_version: r.get(4)?,
+                log_file: r.get(5)?,
+                vps_id: r.get(6)?,
+                update_available: r.get::<_, i64>(7)? != 0,
+            })
+        });
+        rows.map(|r| r.flatten().collect()).unwrap_or_default()
+    }
+
+    /// Report a problem about a table (`now` is Unix seconds).
+    pub fn add_problem(&self, rel_path: &str, kind: &str, now: i64) -> Result<()> {
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO table_problem (rel_path, kind, reported_at)
+                 VALUES (?1, ?2, ?3)",
+                rusqlite::params![rel_path, kind, now],
+            )
+            .context("Failed to store the problem")?;
+        Ok(())
+    }
+
+    /// Complete a report. Does nothing when it was withdrawn meanwhile.
+    pub fn set_problem_facts(
+        &self,
+        rel_path: &str,
+        kind: &str,
+        table_version: &str,
+        vpx_version: &str,
+        log_file: &str,
+    ) -> Result<()> {
+        self.conn
+            .execute(
+                "UPDATE table_problem SET table_version = ?3, vpx_version = ?4, log_file = ?5
+                 WHERE rel_path = ?1 AND kind = ?2",
+                rusqlite::params![rel_path, kind, table_version, vpx_version, log_file],
+            )
+            .context("Failed to complete the problem")?;
+        Ok(())
+    }
+
+    /// Withdraw one report of a table.
+    pub fn remove_problem(&self, rel_path: &str, kind: &str) -> Result<()> {
+        self.conn
+            .execute(
+                "DELETE FROM table_problem WHERE rel_path = ?1 AND kind = ?2",
+                [rel_path, kind],
+            )
+            .context("Failed to remove the problem")?;
+        Ok(())
+    }
+
+    /// The table works: withdraw all its reports.
+    pub fn clear_problems(&self, rel_path: &str) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM table_problem WHERE rel_path = ?1", [rel_path])
+            .context("Failed to clear the problems")?;
+        Ok(())
     }
 
     /// Mark or unmark a table as a favourite (`now` is Unix seconds).
@@ -1411,6 +1508,7 @@ mod tests {
                 last_run: Some(130),
                 start_count: 2,
                 run_time: 600,
+                problems: Vec::new(),
             }
         );
         assert_eq!(all["B/b.vpx"].rating_tenths, 50);
@@ -1421,6 +1519,34 @@ mod tests {
         let a = &db.get_user_tables()["A/a.vpx"];
         assert!(!a.favorite && a.rating_tenths == 0 && a.start_count == 2);
         assert_eq!(a.rated_at, Some(210));
+    }
+
+    #[test]
+    fn problems_are_kept_per_table_and_kind() {
+        use crate::problem_report::Problem;
+        let db = temp_db();
+        db.add_problem("A/a.vpx", "no_sound", 100).unwrap();
+        db.add_problem("A/a.vpx", "back_cut", 110).unwrap();
+        db.add_problem("B/b.vpx", "other", 120).unwrap();
+        // the same report again only changes its date
+        db.add_problem("B/b.vpx", "other", 130).unwrap();
+        let all = db.get_user_tables();
+        // a table that was never played or rated is there too
+        assert_eq!(
+            all["A/a.vpx"].problems,
+            [Problem::NoSound, Problem::BackCut]
+        );
+        assert_eq!(all["B/b.vpx"].problems, [Problem::Other]);
+        let rows = db.get_problem_rows();
+        assert_eq!(rows.len(), 3);
+        assert_eq!((rows[0].kind.as_str(), rows[0].reported_at), ("other", 130));
+        db.remove_problem("A/a.vpx", "no_sound").unwrap();
+        assert_eq!(db.get_user_tables()["A/a.vpx"].problems, [Problem::BackCut]);
+        db.clear_problems("A/a.vpx").unwrap();
+        // completing a withdrawn report does not bring it back
+        db.set_problem_facts("A/a.vpx", "back_cut", "1", "10.9", "x.log")
+            .unwrap();
+        assert!(!db.get_user_tables().contains_key("A/a.vpx"));
     }
 
     #[test]

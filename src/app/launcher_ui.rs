@@ -296,6 +296,10 @@ impl App {
             &t!("launcher_keyboard"),
             &t!("launcher_keyboard", locale = "en"),
         );
+        let m_problem = mn.pick(
+            &t!("launcher_problem"),
+            &t!("launcher_problem", locale = "en"),
+        );
         let r = m_quit.tooltip(right.add(header_button(m_text(&m_quit, &right))));
         if r.clicked() || mn.hit(&m_quit) {
             self.quit_launcher(&ctx);
@@ -330,6 +334,17 @@ impl App {
             .on_hover_text(self.vkbd_tooltip(&m_kbd));
         if r.clicked() || mn.hit(&m_kbd) {
             self.toggle_vkbd();
+        }
+        // Something wrong with the selected table: pick what from a list
+        // (also the coin button).
+        let r = right
+            .add(header_button(m_text(&m_problem, &right)))
+            .on_hover_text(t!(
+                "launcher_problem_tip",
+                keys = m_problem.hint().unwrap_or_default()
+            ));
+        if (r.clicked() || mn.hit(&m_problem)) && !self.vpx_running.load(Ordering::Relaxed) {
+            self.open_problem_dialog();
         }
         let right_start = right.min_rect().left();
         if show_header && show_logo && two_rows {
@@ -440,7 +455,10 @@ impl App {
         // VPX is running (game owns the input) and while a text
         // edit already has focus (avoid double-insertion: the
         // TextEdit will consume the same Event::Text natively).
-        if !ui.ctx().text_edit_focused() && !self.vpx_running.load(Ordering::Relaxed) {
+        if !ui.ctx().text_edit_focused()
+            && self.problem_dialog.is_none()
+            && !self.vpx_running.load(Ordering::Relaxed)
+        {
             let typed: String = ui.input(|i| {
                 i.events
                     .iter()
@@ -486,6 +504,7 @@ impl App {
         // The on-screen keyboard and the chip that opens it.
         if !self.vpx_running.load(Ordering::Relaxed) {
             self.render_vkbd(&ctx, ground, h_size, &m_kbd);
+            self.render_problem_dialog(&ctx, h_size);
         }
 
         if show_header {
@@ -663,6 +682,7 @@ impl App {
         // Table grid with backglass images
         let mut launch_idx: Option<usize> = None;
         let mut fav_toggle: Option<usize> = None;
+        let mut problem_open: Option<usize> = None;
         let mut rate_set: Option<(usize, u8)> = None;
         // The picture area takes the tile shape chosen on the Tables page;
         // the name and rating below keep their 120 px.
@@ -1093,6 +1113,45 @@ impl App {
                                 );
                             }
 
+                            // Reported problems: a "!" disk in the top-right
+                            // corner, left of the update badge when there is
+                            // one. A click opens the list.
+                            if !table.user.problems.is_empty() {
+                                let r = 14.0;
+                                let shift = if table.update_available {
+                                    2.0 * r + 6.0
+                                } else {
+                                    0.0
+                                };
+                                let center = egui::pos2(
+                                    img_area.max.x - r - 4.0 - shift,
+                                    img_area.min.y + r + 4.0,
+                                );
+                                super::problems::paint_mark(&painter, center, r);
+                                let what: Vec<String> = table
+                                    .user
+                                    .problems
+                                    .iter()
+                                    .map(|p| t!(p.label_key()).to_string())
+                                    .collect();
+                                let resp = ui
+                                    .interact(
+                                        egui::Rect::from_center_size(
+                                            center,
+                                            egui::vec2(r * 2.0, r * 2.0),
+                                        ),
+                                        ui.scope_id().with(("problem_badge", idx)),
+                                        sense,
+                                    )
+                                    .on_hover_text(what.join("\n"));
+                                if resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+                                if resp.clicked() {
+                                    problem_open = Some(idx);
+                                }
+                            }
+
                             // Update-available badge: small "↑" disk in the
                             // top-right corner of the image area. Set by the
                             // scan and the catalog refresh when a newer version
@@ -1200,6 +1259,10 @@ impl App {
             self.selected_table = idx;
             self.toggle_favorite_selected();
             self.scroll_to_selected = false;
+        }
+        if let Some(idx) = problem_open {
+            self.selected_table = idx;
+            self.open_problem_dialog();
         }
         if let Some((idx, rating)) = rate_set {
             self.selected_table = idx;
@@ -2218,6 +2281,18 @@ pub(super) fn paint_caption(
             colors.stars,
         );
     }
+    // right of the stars, what is wrong with it (the left corner belongs to
+    // the on-screen keyboard's chip)
+    super::problems::paint_caption_problem(
+        painter,
+        egui::Rect::from_min_max(
+            egui::pos2(rect.center().x + 86.0 * s, row - 12.0 * s),
+            egui::pos2(rect.right() - 110.0 * s, row + 12.0 * s),
+        ),
+        &table.user.problems,
+        16.0 * s,
+        colors.place,
+    );
     painter.text(
         egui::pos2(rect.right() - 16.0 * s, row),
         egui::Align2::RIGHT_CENTER,

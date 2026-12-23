@@ -544,6 +544,8 @@ pub struct App {
     table_filter_lower: String, // cached lowercase version of table_filter
     /// The on-screen keyboard of the search, when open.
     vkbd: Option<vkbd::VirtualKeyboard>,
+    /// The list of problems to report, while it is open.
+    problem_dialog: Option<problems::ProblemDialog>,
     /// Watches for a short tap on Left Alt (opens the on-screen keyboard).
     alt_tap: vkbd::AltTap,
     selected_table: usize,
@@ -1100,6 +1102,7 @@ impl App {
             table_filter: String::new(),
             table_filter_lower: String::new(),
             vkbd: None,
+            problem_dialog: None,
             alt_tap: vkbd::AltTap::default(),
             selected_table: 0,
             video_last_idx: None,
@@ -2241,6 +2244,7 @@ mod layouts;
 mod mesh3d;
 mod mnemonic;
 mod outputs_page;
+mod problems;
 mod rendering_page;
 mod save;
 mod screens_page;

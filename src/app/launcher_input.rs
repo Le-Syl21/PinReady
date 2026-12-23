@@ -35,6 +35,8 @@ pub enum LauncherAction {
     CycleSort,
     /// Open or close the on-screen keyboard of the search.
     ToggleKeyboard,
+    /// Open the list of problems to report one about the selected table.
+    ReportProblem,
 }
 
 impl LauncherAction {
@@ -61,6 +63,9 @@ impl LauncherAction {
             // The Lockbar (Fire) button opens the on-screen keyboard: a
             // cabinet has no keyboard to type a search with.
             "Lockbar" => Some(Self::ToggleKeyboard),
+            // The coin button: no coins to insert in the launcher, it reports
+            // a problem about the selected table.
+            "Credit1" => Some(Self::ReportProblem),
             _ => None,
         }
     }
@@ -186,6 +191,10 @@ mod tests {
         assert_eq!(
             LauncherAction::from_vpx_action("Lockbar"),
             Some(LauncherAction::ToggleKeyboard)
+        );
+        assert_eq!(
+            LauncherAction::from_vpx_action("Credit1"),
+            Some(LauncherAction::ReportProblem)
         );
         assert_eq!(LauncherAction::from_vpx_action("Tilt"), None);
     }

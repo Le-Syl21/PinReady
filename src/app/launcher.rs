@@ -227,28 +227,21 @@ fn is_abnormal_exit(status: &std::process::ExitStatus) -> bool {
 ///
 /// So: one file per launch, opened before VPX starts, carrying the exact
 /// command line, flushed line by line, and named in the error report.
-struct RunLog {
+pub(super) struct RunLog {
     path: std::path::PathBuf,
     file: Option<std::fs::File>,
 }
 
 impl RunLog {
     /// Directory holding the transcripts, next to `PinReady.log`.
-    fn dir() -> Option<std::path::PathBuf> {
+    pub(super) fn dir() -> Option<std::path::PathBuf> {
         Some(crate::db::default_db_path().parent()?.join("vpx-runs"))
     }
 
     /// Open the transcript for a launch and write `header` into it. Failing is
     /// never fatal: losing a diagnostic must not stop anyone playing.
     fn create(table: &std::path::Path, header: &str) -> Self {
-        let stem: String = table
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "table".into())
-            .chars()
-            .map(|c| if c.is_alphanumeric() { c } else { '-' })
-            .take(60)
-            .collect();
+        let stem = crate::problem_report::file_stem_for_log(table);
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
@@ -1273,6 +1266,12 @@ impl App {
                     f32::from(table.user.rating_tenths) / 10.0
                 ),
                 gold,
+            ));
+        }
+        for p in &table.user.problems {
+            out.push((
+                format!("! {}", t!(p.label_key())),
+                egui::Color32::from_rgb(255, 120, 90),
             ));
         }
         if self.vpinplay.enabled
@@ -2642,7 +2641,7 @@ impl App {
         order
     }
 
-    fn rel_path_of(&self, idx: usize) -> String {
+    pub(super) fn rel_path_of(&self, idx: usize) -> String {
         rel_to(
             std::path::Path::new(&self.tables_dir),
             &self.tables[idx].path,
@@ -2739,6 +2738,10 @@ impl App {
         ctx: &egui::Context,
     ) -> bool {
         use launcher_input::LauncherAction;
+        // While the problem list is open, the buttons drive it.
+        if self.problem_dialog.is_some() {
+            return self.problem_dialog_action(action);
+        }
         // While the on-screen keyboard is open, the buttons drive it.
         if let Some(kb) = self.vkbd.as_mut() {
             match action {
@@ -2840,6 +2843,10 @@ impl App {
             }
             LauncherAction::CycleSort => {
                 self.cycle_sort();
+                false
+            }
+            LauncherAction::ReportProblem => {
+                self.open_problem_dialog();
                 false
             }
             LauncherAction::Cancel => {
