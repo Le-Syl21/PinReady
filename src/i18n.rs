@@ -61,14 +61,13 @@ fn detect_system_language_string() -> String {
         if let Ok(output) = std::process::Command::new("defaults")
             .args(["read", "-g", "AppleLocale"])
             .output()
+            && output.status.success()
         {
-            if output.status.success() {
-                let locale = String::from_utf8_lossy(&output.stdout)
-                    .trim()
-                    .to_lowercase();
-                if !locale.is_empty() {
-                    return locale;
-                }
+            let locale = String::from_utf8_lossy(&output.stdout)
+                .trim()
+                .to_lowercase();
+            if !locale.is_empty() {
+                return locale;
             }
         }
     }

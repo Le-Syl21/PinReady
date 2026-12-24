@@ -298,9 +298,7 @@ mod platform {
         }
         let mut out = Vec::new();
         for id in active_displays() {
-            // SAFETY: `id` came from CGGetActiveDisplayList, so it is live.
-            let (vendor, product) =
-                unsafe { (CGDisplayVendorNumber(id), CGDisplayModelNumber(id)) };
+            let (vendor, product) = (CGDisplayVendorNumber(id), CGDisplayModelNumber(id));
             if let Some(bytes) = panels
                 .iter()
                 .find(|p| p.vendor == vendor && p.product == product)
@@ -363,8 +361,7 @@ mod platform {
             return out;
         }
         loop {
-            // SAFETY: `iter` is a live iterator until it returns 0.
-            let entry = unsafe { IOIteratorNext(iter) };
+            let entry = IOIteratorNext(iter);
             if entry == 0 {
                 break;
             }
@@ -379,11 +376,11 @@ mod platform {
                     edid,
                 });
             }
-            // SAFETY: each entry from IOIteratorNext is owned by us.
-            unsafe { IOObjectRelease(entry) };
+            // Each entry from IOIteratorNext is owned by us.
+            IOObjectRelease(entry);
         }
-        // SAFETY: the iterator itself is owned by us.
-        unsafe { IOObjectRelease(iter) };
+        // The iterator itself is owned by us.
+        IOObjectRelease(iter);
         out
     }
 
