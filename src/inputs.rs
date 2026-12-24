@@ -1262,6 +1262,13 @@ pub fn spawn_joystick_thread() -> (
             // thread once both worker threads have joined, which nukes
             // every subsystem + handle in one shot. No need for refcount
             // bookkeeping per thread.
+            //
+            // Except on macOS, where the HID manager is scheduled on the run
+            // loop of this thread, which goes with it: `SDL_Quit()` on the
+            // main thread then took it off a run loop that was freed, and
+            // PinReady crashed at each table launch.
+            #[cfg(target_os = "macos")]
+            SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
             let _ = joysticks; // kept alive for the loop, dropped on exit
             log::info!("Joystick thread: exited polling loop");
         }

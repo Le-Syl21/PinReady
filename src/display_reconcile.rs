@@ -360,6 +360,9 @@ pub fn unresolvable_assigned_displays(
         let Some(name) = config.get(section, key).filter(|v| !v.is_empty()) else {
             continue; // role not assigned
         };
+        if turned_off(config, section, key) {
+            continue; // the name of a screen that is no longer used
+        }
         let ok = match load_anchor(db, role) {
             Some(anchor) => display_id::resolve_anchor(&anchor, &sdl, &correlation).is_some(),
             // legacy fallback
@@ -372,6 +375,16 @@ pub fn unresolvable_assigned_displays(
         }
     }
     unresolved
+}
+
+/// Whether the output of a role is off (`{prefix}Output = 0`). The wizard turns
+/// it off when no screen has the role, and leaves the name of the last screen.
+/// Without this check, a screen unplugged for good opened the wizard at every
+/// start, whatever was saved in it. The playfield has no such key.
+fn turned_off(config: &VpxConfig, section: &str, display_key: &str) -> bool {
+    display_key
+        .strip_suffix("Display")
+        .is_some_and(|prefix| config.get_i32(section, &format!("{prefix}Output")) == Some(0))
 }
 
 /// The `{prefix}FullScreen` value a secondary VPX window (backglass / DMD /
@@ -491,6 +504,25 @@ mod tests {
             content_scale: 1.0,
             native_handle: None,
         }
+    }
+
+    /// The topper is unplugged and the wizard saved without it: its name stays
+    /// in the ini, but it is not a missing screen.
+    #[test]
+    fn a_role_that_is_off_is_not_a_missing_screen() {
+        let dir = tempfile::tempdir().unwrap();
+        let ini = dir.path().join("VPinballX.ini");
+        std::fs::write(
+            &ini,
+            "[Player]\nPlayfieldDisplay = TV [0, 0]\n\
+             [Backglass]\nBackglassOutput = 1\nBackglassDisplay = Monitor [3840, 0]\n\
+             [Topper]\nTopperOutput = 0\nTopperDisplay = DMD [7032, 0]\n",
+        )
+        .unwrap();
+        let config = VpxConfig::load(Some(&ini)).unwrap();
+        assert!(turned_off(&config, "Topper", "TopperDisplay"));
+        assert!(!turned_off(&config, "Backglass", "BackglassDisplay"));
+        assert!(!turned_off(&config, "Player", "PlayfieldDisplay"));
     }
 
     /// Two 1920x1080 secondaries: the pixel-count guess gives the backglass to

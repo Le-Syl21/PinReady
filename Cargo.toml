@@ -172,6 +172,9 @@ windows = { version = "0.62", features = [
 objc2-io-kit = "0.3"
 objc2-core-foundation = { version = "0.3", features = ["CFDictionary", "CFData", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", features = ["CGDirectDisplay"] }
+# One window per screen: no tabs (main.rs).
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
 
 # Enumerate the compositor's Wayland globals to detect wp_fifo_v1 support
 # (drives the native-Wayland vs XWayland decision for VPX). Already in the

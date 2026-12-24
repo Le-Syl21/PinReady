@@ -2390,11 +2390,15 @@ impl eframe::App for App {
                 self.kiosk_focus_tries += 1;
                 self.kiosk_focus_at = Some(std::time::Instant::now());
                 log::info!(
-                    "kiosk: playfield unfocused, remapping (attempt {})",
+                    "kiosk: playfield unfocused, taking the focus back (attempt {})",
                     self.kiosk_focus_tries
                 );
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                // macOS gives the focus when asked, and a full-screen window
+                // that is hidden comes back in a window, on another screen.
+                if !cfg!(target_os = "macos") {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                }
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 ctx.request_repaint();
             }

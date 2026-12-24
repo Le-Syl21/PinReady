@@ -157,6 +157,12 @@ fn attach_windows_console() {
 
 fn main() -> Result<()> {
     startup_timing::init();
+    // macOS gathers the full-screen windows of a program as tabs of the first
+    // one: the topper would be a tab of the playfield, not on its own screen.
+    #[cfg(target_os = "macos")]
+    if let Some(main_thread) = objc2::MainThreadMarker::new() {
+        objc2_app_kit::NSWindow::setAllowsAutomaticWindowTabbing(false, main_thread);
+    }
     // Align both SDL3 (used by screens.rs / audio.rs / inputs.rs) and
     // winit/eframe with the session's native display server. winit's
     // Linux auto-detection picks X11 in mixed-backend sessions even when
@@ -360,6 +366,15 @@ fn main() -> Result<()> {
             from_update_retries,
             from_update_retries * 100
         );
+    }
+
+    // On macOS hidapi ties its device manager to the run loop of the thread of
+    // the first call. That was a short-lived worker, and the next enumeration,
+    // on another one, used a run loop that was freed and crashed. The main
+    // thread stays as long as PinReady does.
+    #[cfg(target_os = "macos")]
+    if let Err(e) = hidapi::HidApi::new_without_enumerate() {
+        log::warn!("HidApi init failed on the main thread: {e}");
     }
 
     // SDL3 is initialized on demand by each consumer:
