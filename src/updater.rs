@@ -409,6 +409,19 @@ pub fn vpx_executable_name() -> &'static str {
     }
 }
 
+/// The executable of a build installed in `install_dir`: on macOS the build
+/// is an application bundle.
+fn installed_exe(install_dir: &Path) -> PathBuf {
+    let name = vpx_executable_name();
+    if cfg!(target_os = "macos") {
+        install_dir
+            .join(format!("{name}.app/Contents/MacOS"))
+            .join(name)
+    } else {
+        install_dir.join(name)
+    }
+}
+
 /// Why an install into a user-chosen folder failed, when the OS says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallFailure {
@@ -492,16 +505,14 @@ fn download_and_install_inner(
     } else if ext == "zip" {
         extract_zip(tmp_path, install_dir)?;
     } else {
-        // dmg — just copy the file, user will mount manually
-        let dest = install_dir.join(tmp_path.file_name().unwrap_or_default());
-        std::fs::copy(tmp_path, &dest)?;
+        install_dmg(tmp_path, install_dir)?;
     }
 
     // Make sure the main executable is executable on Unix
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let exe_path = install_dir.join(vpx_executable_name());
+        let exe_path = installed_exe(install_dir);
         if exe_path.exists() {
             std::fs::set_permissions(&exe_path, std::fs::Permissions::from_mode(0o755))?;
         }
@@ -509,10 +520,91 @@ fn download_and_install_inner(
 
     remove_editor_leftovers(install_dir);
 
-    let exe_path = install_dir.join(vpx_executable_name());
+    let exe_path = installed_exe(install_dir);
+    if !exe_path.is_file() {
+        anyhow::bail!("{} is not in the downloaded file", exe_path.display());
+    }
     let _ = progress_tx.send(UpdateProgress::Done(exe_path));
 
     Ok(())
+}
+
+/// Copies the applications of a macOS disk image into `dest`, in place of
+/// the ones there.
+fn install_dmg(image: &Path, dest: &Path) -> Result<()> {
+    fn run(cmd: &mut std::process::Command) -> Result<()> {
+        let out = cmd
+            .output()
+            .with_context(|| format!("Cannot run {}", cmd.get_program().to_string_lossy()))?;
+        if !out.status.success() {
+            anyhow::bail!(
+                "{}: {}",
+                cmd.get_program().to_string_lossy(),
+                String::from_utf8_lossy(&out.stderr).trim()
+            );
+        }
+        Ok(())
+    }
+    let mount = std::env::temp_dir().join(format!("pinready_vpx_image_{}", std::process::id()));
+    std::fs::create_dir_all(&mount)?;
+    run(std::process::Command::new("/usr/bin/hdiutil")
+        .args([
+            "attach",
+            "-nobrowse",
+            "-readonly",
+            "-noautoopen",
+            "-mountpoint",
+        ])
+        .arg(&mount)
+        .arg(image))
+    .context("Failed to open the disk image")?;
+    let copied = copy_apps(&mount, dest, |from, to| {
+        run(std::process::Command::new("/usr/bin/ditto")
+            .arg(from)
+            .arg(to))
+    });
+    let _ = run(std::process::Command::new("/usr/bin/hdiutil")
+        .args(["detach", "-force"])
+        .arg(&mount));
+    let _ = std::fs::remove_dir(&mount);
+    if copied? == 0 {
+        anyhow::bail!("The disk image holds no application");
+    }
+    Ok(())
+}
+
+/// Copies each `.app` of `from` into `dest` with `copy`, and only then
+/// removes the one it replaces: a copy that fails leaves the old one.
+fn copy_apps(from: &Path, dest: &Path, copy: impl Fn(&Path, &Path) -> Result<()>) -> Result<usize> {
+    let mut copied = 0;
+    for entry in std::fs::read_dir(from)?.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "app") {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let (new, old) = (
+            dest.join(format!(".{name}.new")),
+            dest.join(format!(".{name}.old")),
+        );
+        let app = dest.join(&name);
+        for leftover in [&new, &old] {
+            if leftover.exists() {
+                std::fs::remove_dir_all(leftover)?;
+            }
+        }
+        if let Err(e) = copy(&path, &new) {
+            let _ = std::fs::remove_dir_all(&new);
+            return Err(e);
+        }
+        if app.exists() {
+            std::fs::rename(&app, &old)?;
+        }
+        std::fs::rename(&new, &app)?;
+        let _ = std::fs::remove_dir_all(&old);
+        copied += 1;
+    }
+    Ok(copied)
 }
 
 pub(crate) fn extract_tar_gz(archive_path: &Path, dest: &Path) -> Result<()> {
@@ -1272,6 +1364,34 @@ mod tests {
 #[cfg(test)]
 mod launch_block_tests {
     use super::*;
+
+    #[test]
+    fn the_applications_of_an_image_replace_the_old_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let (image, dest) = (dir.path().join("image"), dir.path().join("dest"));
+        std::fs::create_dir_all(image.join("VPinballX_BGFX.app/Contents")).unwrap();
+        std::fs::write(image.join("VPinballX_BGFX.app/Contents/new"), b"2").unwrap();
+        std::fs::write(image.join("README"), b"").unwrap();
+        std::fs::create_dir_all(dest.join("VPinballX_BGFX.app/Contents")).unwrap();
+        std::fs::write(dest.join("VPinballX_BGFX.app/Contents/old"), b"1").unwrap();
+        std::fs::write(dest.join("table.vpx"), b"").unwrap();
+
+        // A copy that fails leaves what was there.
+        let failed = copy_apps(&image, &dest, |_, _| anyhow::bail!("disk full"));
+        assert!(failed.is_err());
+        assert!(dest.join("VPinballX_BGFX.app/Contents/old").exists());
+
+        let copied = copy_apps(&image, &dest, |from, to| {
+            std::fs::create_dir_all(to.join("Contents"))?;
+            std::fs::copy(from.join("Contents/new"), to.join("Contents/new"))?;
+            Ok(())
+        });
+        assert_eq!(copied.unwrap(), 1);
+        assert!(dest.join("VPinballX_BGFX.app/Contents/new").exists());
+        assert!(!dest.join("VPinballX_BGFX.app/Contents/old").exists());
+        assert!(dest.join("table.vpx").exists());
+        assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 2, "no leftover");
+    }
 
     #[test]
     fn a_mark_on_an_app_bundle_is_looked_for_on_the_bundle() {
