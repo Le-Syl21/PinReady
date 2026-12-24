@@ -373,7 +373,7 @@ fn main() -> Result<()> {
     // on another one, used a run loop that was freed and crashed. The main
     // thread stays as long as PinReady does.
     #[cfg(target_os = "macos")]
-    if let Err(e) = hidapi::HidApi::new_without_enumerate() {
+    if let Err(e) = hidapi::HidApi::new() {
         log::warn!("HidApi init failed on the main thread: {e}");
     }
 
