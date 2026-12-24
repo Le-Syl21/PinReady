@@ -1442,7 +1442,7 @@ impl App {
                     );
                     ui.hyperlink_to(
                         "💬 Discord — community & support",
-                        "https://discord.gg/T37DYHmt2j",
+                        "https://discord.gg/sZ4FTreBVt",
                     );
                     // GPL is copyleft — showing © would clash with the
                     // spirit the user picked the license for. Just plain

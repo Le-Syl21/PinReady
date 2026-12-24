@@ -6,7 +6,7 @@
 //!
 //! # Community & support
 //!
-//! Questions, bugs, beta testing — join the Discord: <https://discord.gg/T37DYHmt2j>
+//! Questions, bugs, beta testing — join the Discord: <https://discord.gg/sZ4FTreBVt>
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 rust_i18n::i18n!("locales", fallback = "en");
