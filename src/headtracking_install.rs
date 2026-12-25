@@ -52,6 +52,10 @@ fn demo_bin_name() -> &'static str {
     }
 }
 
+/// The demo on macOS, since headtracking 0.0.55. `headtracking-demo` is then a
+/// link to the program inside.
+const DEMO_APP: &str = "Headtracking Demo.app";
+
 fn tools_dir(vpx_install_dir: &Path) -> PathBuf {
     vpx_install_dir.join("headtracking-tools")
 }
@@ -183,6 +187,8 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
     }
 
     let _ = tx.send(HtEvent::Status("ht_status_installing"));
+    // A file the new version no longer has would break its signature.
+    let _ = std::fs::remove_dir_all(tools.join(DEMO_APP));
     let extract_result = if suffix.ends_with(".zip") {
         crate::updater::extract_zip(&tmp, &tools)
     } else {
@@ -240,6 +246,19 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
 /// driver installer resolves next to the binary.
 pub fn launch_demo(vpx_install_dir: &Path) -> Result<()> {
     let tools = tools_dir(vpx_install_dir);
+    let app = tools.join(DEMO_APP);
+    if cfg!(target_os = "macos") && app.is_dir() {
+        // Started as an application, it asks for the camera in its own name. As
+        // our child it would ask in ours, and we have no reason to give.
+        let status = std::process::Command::new("/usr/bin/open")
+            .arg(&app)
+            .status()
+            .context("run open")?;
+        if !status.success() {
+            bail!("macOS could not open {}", app.display());
+        }
+        return Ok(());
+    }
     let demo = tools.join(demo_bin_name());
     if !demo.is_file() {
         bail!("demo not found at {}", demo.display());
@@ -279,6 +298,42 @@ mod tests {
         .unwrap();
         assert_eq!(installed_version(&dir).as_deref(), Some("0.0.30"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Up to 0.0.54 the demo was a bare program, now a link of the same name
+    /// takes its place.
+    #[cfg(unix)]
+    #[test]
+    fn the_macos_application_replaces_the_bare_program() {
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("ht.tar.gz");
+        let program = format!("{DEMO_APP}/Contents/MacOS/headtracking-demo");
+        let gz = flate2::write::GzEncoder::new(
+            std::fs::File::create(&archive).unwrap(),
+            flate2::Compression::fast(),
+        );
+        let mut tar = tar::Builder::new(gz);
+        let mut link = tar::Header::new_gnu();
+        link.set_entry_type(tar::EntryType::Symlink);
+        link.set_size(0);
+        tar.append_link(&mut link, "headtracking-demo", &program)
+            .unwrap();
+        let mut file = tar::Header::new_gnu();
+        file.set_size(3);
+        file.set_mode(0o755);
+        tar.append_data(&mut file, &program, &b"new"[..]).unwrap();
+        tar.into_inner().unwrap().finish().unwrap();
+
+        let tools = dir.path().join("headtracking-tools");
+        std::fs::create_dir(&tools).unwrap();
+        std::fs::write(tools.join("headtracking-demo"), "old").unwrap();
+        // Twice: the second time over the link.
+        for _ in 0..2 {
+            crate::updater::extract_tar_gz(&archive, &tools).unwrap();
+            let demo = tools.join("headtracking-demo");
+            assert!(demo.is_symlink() && demo.is_file());
+            assert_eq!(std::fs::read_to_string(demo).unwrap(), "new");
+        }
     }
 
     #[test]
