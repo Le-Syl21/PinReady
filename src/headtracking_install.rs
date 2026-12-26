@@ -6,7 +6,7 @@
 //! publishes as the Latest release by policy), extracts the whole ZIP into
 //! `<vpx_install>/headtracking-tools/` (so the demo keeps its `setup/`
 //! driver installer next to it and can be relaunched any time), copies the
-//! plugin into `<vpx_install>/plugins/headtracking/`, enables it in
+//! plugin where VPX looks for its user's plugins (`plugin_dir`), enables it in
 //! `VPinballX.ini`, then launches the demo so the user can install the
 //! camera drivers (Windows WinUSB / Linux udev banner) and see themselves
 //! tracked before ever starting VPX.
@@ -60,14 +60,51 @@ fn tools_dir(vpx_install_dir: &Path) -> PathBuf {
     vpx_install_dir.join("headtracking-tools")
 }
 
-fn plugin_dir(vpx_install_dir: &Path) -> PathBuf {
+/// Where the plugin goes. Since 10.9 VPX also reads the `plugins` folder of
+/// its settings, which outlives a reinstallation of VPX and is the only one
+/// that can be written on macOS, where its own is in the signed application.
+/// 10.8 knows the folder next to its program only.
+fn plugin_dir(vpx_install_dir: &Path, pref_dir: &Path) -> PathBuf {
+    if pref_dir.ends_with("10.8") {
+        beside_vpx(vpx_install_dir)
+    } else {
+        pref_dir.join("plugins").join("headtracking")
+    }
+}
+
+/// Where PinReady put the plugin up to 0.34.2. VPX reads this folder first
+/// and keeps the first copy it finds, except on macOS where it never looks.
+fn beside_vpx(vpx_install_dir: &Path) -> PathBuf {
     vpx_install_dir.join("plugins").join("headtracking")
 }
 
-/// Version of the installed plugin, read from its `plugin.cfg`.
+/// Take the plugin out of a folder VPX must no longer load it from. Only its
+/// own two files: anything else there is the user's.
+fn remove_plugin(dir: &Path) -> Result<()> {
+    for name in ["plugin.cfg", plugin_lib_name()] {
+        let file = dir.join(name);
+        if file.is_file() {
+            std::fs::remove_file(&file).with_context(|| format!("remove {}", file.display()))?;
+        }
+    }
+    let _ = std::fs::remove_dir(dir); // refused, rightly, unless empty
+    Ok(())
+}
+
+/// Version of the plugin VPX loads, read from its `plugin.cfg`.
 /// `None` = not installed.
 pub fn installed_version(vpx_install_dir: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(plugin_dir(vpx_install_dir).join("plugin.cfg")).ok()?;
+    loaded_version(vpx_install_dir, &crate::config::vpx_pref_dir())
+}
+
+fn loaded_version(vpx_install_dir: &Path, pref_dir: &Path) -> Option<String> {
+    let old = (!cfg!(target_os = "macos")).then(|| beside_vpx(vpx_install_dir));
+    old.and_then(|dir| version_in(&dir))
+        .or_else(|| version_in(&plugin_dir(vpx_install_dir, pref_dir)))
+}
+
+fn version_in(plugin_dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(plugin_dir.join("plugin.cfg")).ok()?;
     text.lines().find_map(|l| {
         let l = l.trim();
         let rest = l.strip_prefix("version")?.trim_start();
@@ -197,18 +234,9 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
     let _ = std::fs::remove_file(&tmp);
     extract_result.context("extract headtracking release")?;
 
-    // Plugin files → <vpx_install>/plugins/headtracking/. The demo and its
-    // setup/ folder stay in headtracking-tools.
-    let dest = plugin_dir(vpx_install_dir);
-    std::fs::create_dir_all(&dest).context("create plugins/headtracking")?;
-    for name in [plugin_lib_name(), "plugin.cfg"] {
-        let src = tools.join(name);
-        if !src.is_file() {
-            bail!("release archive is missing {name}");
-        }
-        std::fs::copy(&src, dest.join(name)).with_context(|| format!("copy {name}"))?;
-    }
-
+    // The demo and its setup/ folder stay in headtracking-tools.
+    let dest = plugin_dir(vpx_install_dir, &crate::config::vpx_pref_dir());
+    install_plugin(&tools, &dest, &beside_vpx(vpx_install_dir))?;
     // Archives extracted by the zip path lose the exec bit; harmless
     // elsewhere.
     #[cfg(unix)]
@@ -240,6 +268,23 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
     }
 
     Ok(tag)
+}
+
+/// Copy the plugin from the extracted release into `dest`, and leave no copy
+/// in `old`, which VPX would load instead.
+fn install_plugin(tools: &Path, dest: &Path, old: &Path) -> Result<()> {
+    std::fs::create_dir_all(dest).with_context(|| format!("create {}", dest.display()))?;
+    for name in [plugin_lib_name(), "plugin.cfg"] {
+        let src = tools.join(name);
+        if !src.is_file() {
+            bail!("release archive is missing {name}");
+        }
+        std::fs::copy(&src, dest.join(name)).with_context(|| format!("copy {name}"))?;
+    }
+    if old != dest {
+        remove_plugin(old)?;
+    }
+    Ok(())
 }
 
 /// Launch the demo (non-blocking) from the tools dir so its `setup/`
@@ -285,19 +330,54 @@ mod tests {
         }
     }
 
-    #[test]
-    fn installed_version_reads_plugin_cfg() {
-        let dir = std::env::temp_dir().join(format!("pinready-ht-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let plug = dir.join("plugins/headtracking");
-        std::fs::create_dir_all(&plug).unwrap();
+    fn write_plugin(dir: &Path, version: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(plugin_lib_name()), version).unwrap();
         std::fs::write(
-            plug.join("plugin.cfg"),
-            "[plugin]\nid=HeadTracking\nversion = 0.0.30\n",
+            dir.join("plugin.cfg"),
+            format!("[plugin]\nid=HeadTracking\nversion = {version}\n"),
         )
         .unwrap();
-        assert_eq!(installed_version(&dir).as_deref(), Some("0.0.30"));
-        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_plugin_moves_to_the_settings_of_vpx() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vpx, pref) = (dir.path().join("vpx"), dir.path().join("10.9"));
+        let tools = tools_dir(&vpx);
+        let old = beside_vpx(&vpx);
+        assert_eq!(loaded_version(&vpx, &pref), None);
+
+        // What PinReady 0.34.2 left: read by VPX, except on macOS.
+        write_plugin(&old, "0.0.54");
+        let before = (!cfg!(target_os = "macos")).then_some("0.0.54");
+        assert_eq!(loaded_version(&vpx, &pref).as_deref(), before);
+
+        write_plugin(&tools, "0.0.55");
+        std::fs::write(old.join("notes.txt"), "mine").unwrap();
+        let dest = plugin_dir(&vpx, &pref);
+        assert_eq!(dest, pref.join("plugins").join("headtracking"));
+        install_plugin(&tools, &dest, &old).unwrap();
+        assert_eq!(loaded_version(&vpx, &pref).as_deref(), Some("0.0.55"));
+        assert!(dest.join(plugin_lib_name()).is_file());
+        assert!(!old.join(plugin_lib_name()).exists());
+        assert!(old.join("notes.txt").is_file());
+
+        // Again, with nothing but our own files in the old folder.
+        std::fs::remove_file(old.join("notes.txt")).unwrap();
+        install_plugin(&tools, &dest, &old).unwrap();
+        assert!(!old.exists());
+    }
+
+    #[test]
+    fn vpx_10_8_keeps_its_plugins_beside_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (vpx, pref) = (dir.path().join("vpx"), dir.path().join("10.8"));
+        write_plugin(&tools_dir(&vpx), "0.0.55");
+        let dest = plugin_dir(&vpx, &pref);
+        assert_eq!(dest, beside_vpx(&vpx));
+        install_plugin(&tools_dir(&vpx), &dest, &beside_vpx(&vpx)).unwrap();
+        assert_eq!(version_in(&dest).as_deref(), Some("0.0.55"));
     }
 
     /// Up to 0.0.54 the demo was a bare program, now a link of the same name
@@ -334,15 +414,5 @@ mod tests {
             assert!(demo.is_symlink() && demo.is_file());
             assert_eq!(std::fs::read_to_string(demo).unwrap(), "new");
         }
-    }
-
-    #[test]
-    fn installed_version_absent_when_not_installed() {
-        let dir =
-            std::env::temp_dir().join(format!("pinready-ht-test-none-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(installed_version(&dir), None);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

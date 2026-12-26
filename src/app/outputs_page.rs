@@ -173,7 +173,7 @@ impl App {
 
     /// One-click headtracking install — for cabs with a Kinect or a camera
     /// on the backglass/topper. Downloads the latest release, drops the
-    /// plugin into `plugins/headtracking/`, enables it in the ini and
+    /// plugin where VPX looks for it, enables it in the ini and
     /// launches the demo for the driver install + first tracking check.
     fn render_headtracking_section(&mut self, ui: &mut egui::Ui) {
         use crate::headtracking_install as ht;
