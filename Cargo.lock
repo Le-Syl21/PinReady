@@ -3084,9 +3084,9 @@ dependencies = [
 
 [[package]]
 name = "noto-fonts-dl"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02160142cba92ce893668fbc15c1bb124a8c1afcbe97b5a9283736554dbb7d9b"
+checksum = "19e53eb89ffd7684c8b7af62e9079ee2883e253591396e02d50209772958302f"
 dependencies = [
  "egui",
  "epaint",
@@ -3785,7 +3785,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 
 [[package]]
 name = "pinready"
-version = "0.34.2"
+version = "0.34.3"
 dependencies = [
  "anyhow",
  "base64",
