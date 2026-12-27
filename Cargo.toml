@@ -175,6 +175,8 @@ objc2-core-graphics = { version = "0.3", features = ["CGDirectDisplay"] }
 # One window per screen: no tabs (main.rs).
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+# Starting Visual Pinball as its own program (src/mac_launch.rs).
+libc = "0.2"
 
 # Enumerate the compositor's Wayland globals to detect wp_fifo_v1 support
 # (drives the native-Wayland vs XWayland decision for VPX). Already in the

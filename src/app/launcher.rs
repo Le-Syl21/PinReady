@@ -1593,6 +1593,9 @@ impl App {
                     crate::VERSION,
                 )
             };
+            #[cfg(target_os = "macos")]
+            let mut cmd = crate::mac_launch::command(std::path::Path::new(&exe));
+            #[cfg(not(target_os = "macos"))]
             let mut cmd = std::process::Command::new(&exe);
             cmd.arg("-Play")
                 .arg(&path)

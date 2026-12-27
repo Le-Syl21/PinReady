@@ -3805,6 +3805,7 @@ dependencies = [
  "hidapi",
  "image",
  "ini-preserve",
+ "libc",
  "libloading",
  "log",
  "noto-fonts-dl",

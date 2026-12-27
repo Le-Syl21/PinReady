@@ -25,6 +25,8 @@ mod fonts;
 mod headtracking_install;
 mod i18n;
 mod inputs;
+#[cfg(target_os = "macos")]
+mod mac_launch;
 mod mediadb;
 mod merge;
 mod monitor_order;
@@ -230,6 +232,11 @@ fn main() -> Result<()> {
     if let Some(pos) = args.iter().position(|a| a == dof_attract::CHILD_ARG) {
         let lib = args.get(pos + 1).cloned().unwrap_or_default();
         return dof_attract::run_child(std::path::Path::new(&lib));
+    }
+    // Visual Pinball started as its own program (see `mac_launch`).
+    #[cfg(target_os = "macos")]
+    if args.get(1).is_some_and(|a| a == mac_launch::CHILD_ARG) {
+        return Err(mac_launch::run_child(std::env::args_os().skip(2)));
     }
     if args.iter().any(|a| a == "--print-paths") {
         return run_print_paths_cli();
