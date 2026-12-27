@@ -42,9 +42,9 @@ PAGES = ["index", "download", "wizard", "launcher", "faq"]
 ASSETS = [
     ("linux-x86_64", "tar.gz", {"en": ("Linux", "PC with an Intel or AMD 64-bit processor (x86_64)"),
                                 "fr": ("Linux", "PC à processeur Intel ou AMD 64 bits (x86_64)")}),
-    ("linux-aarch64", "tar.gz", {"en": ("Linux", "ARM 64-bit processor (aarch64)"),
-                                 "fr": ("Linux", "Processeur ARM 64 bits (aarch64)")}),
-    ("macos-aarch64", "tar.gz", {"en": ("macOS", "Apple silicon Mac (M-series chip)"),
+    ("linux-arm64", "tar.gz", {"en": ("Linux", "ARM 64-bit processor (arm64)"),
+                                 "fr": ("Linux", "Processeur ARM 64 bits (arm64)")}),
+    ("macos-arm64", "tar.gz", {"en": ("macOS", "Apple silicon Mac (M-series chip)"),
                                  "fr": ("macOS", "Mac à puce Apple silicon (série M)")}),
     ("macos-x86_64", "tar.gz", {"en": ("macOS", "Intel Mac"),
                                 "fr": ("macOS", "Mac à processeur Intel")}),
@@ -523,7 +523,7 @@ There is nothing to install. These links always point to the latest release.</p>
 <pre><code>tar xzf pinready-linux-x86_64.tar.gz
 ./pinready</code></pre></li>
 <li><strong>macOS</strong>: extract the archive and start the program from the Terminal:
-<pre><code>tar xzf pinready-macos-aarch64.tar.gz
+<pre><code>tar xzf pinready-macos-arm64.tar.gz
 ./pinready</code></pre></li>
 </ul>
 <p>The Windows program is digitally signed, and the macOS programs are signed and notarized with Apple. The macOS
@@ -590,7 +590,7 @@ lancez-le. Il n'y a rien à installer. Ces liens mènent toujours à la dernièr
 <pre><code>tar xzf pinready-linux-x86_64.tar.gz
 ./pinready</code></pre></li>
 <li><strong>macOS</strong> : décompressez l'archive et lancez le programme depuis le Terminal :
-<pre><code>tar xzf pinready-macos-aarch64.tar.gz
+<pre><code>tar xzf pinready-macos-arm64.tar.gz
 ./pinready</code></pre></li>
 </ul>
 <p>Le programme Windows est signé numériquement, et les programmes macOS sont signés et notariés auprès d'Apple.
