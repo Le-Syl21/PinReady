@@ -1867,7 +1867,7 @@ impl App {
     /// makes the network call.
     fn ht_banner_wanted(&mut self) -> bool {
         use crate::headtracking_install as ht;
-        if ht::platform_asset_suffix().is_none() {
+        if !ht::is_supported() {
             return false;
         }
         let install_dir = std::path::PathBuf::from(&self.vpx_install_dir);

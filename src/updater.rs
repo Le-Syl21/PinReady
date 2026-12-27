@@ -187,9 +187,7 @@ fn detect_arm_board() -> &'static str {
         // Generic ARM Linux — try RPi as default
         "rpi-linux-aarch64"
     } else if cfg!(target_os = "macos") {
-        // The VPX fork ships macOS ARM builds as `macos-arm64-Release.dmg`,
-        // not `macos-aarch64`. Keep the matching name here even though the
-        // PinReady CI itself standardized to `aarch64` for Homebrew.
+        // VPX names its macOS builds `macos-arm64-Release.dmg`.
         "arm64"
     } else {
         "aarch64"
@@ -761,10 +759,12 @@ pub const CURRENT_PINREADY_VERSION: &str = env!("CARGO_PKG_VERSION");
 ///
 /// Mirrors CI's artifact naming:
 ///   pinready-linux-x86_64.tar.gz
-///   pinready-linux-aarch64.tar.gz
-///   pinready-macos-aarch64.tar.gz
+///   pinready-linux-arm64.tar.gz
+///   pinready-macos-arm64.tar.gz
 ///   pinready-macos-x86_64.tar.gz
 ///   pinready-windows-x86_64.zip
+///
+/// The ARM builds were named `aarch64` up to 0.34.3.
 fn pinready_asset_name() -> String {
     let os = if cfg!(target_os = "linux") {
         "linux"
@@ -778,7 +778,7 @@ fn pinready_asset_name() -> String {
     let arch = if cfg!(target_arch = "x86_64") {
         "x86_64"
     } else if cfg!(target_arch = "aarch64") {
-        "aarch64"
+        "arm64"
     } else {
         "unknown"
     };

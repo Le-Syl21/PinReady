@@ -17,21 +17,39 @@ use std::path::{Path, PathBuf};
 
 const HT_REPO: &str = "Le-Syl21/headtracking";
 
-/// Release-asset suffix for the current platform. `None` = headtracking
-/// publishes no build for it (macOS Intel, Windows ARM) — the button greys
-/// out with an explanation instead of failing at download time.
-pub fn platform_asset_suffix() -> Option<&'static str> {
+/// Release-asset suffixes for the current platform, the preferred one first.
+/// Empty = headtracking publishes no build for it (macOS Intel, Windows ARM):
+/// the button greys out with an explanation instead of failing at download
+/// time. The ARM builds were named `aarch64` up to headtracking 0.0.56.
+fn platform_asset_suffixes() -> &'static [&'static str] {
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        Some("linux-x86_64.tar.gz")
+        &["linux-x86_64.tar.gz"]
     } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        Some("linux-aarch64.tar.gz")
+        &["linux-arm64.tar.gz", "linux-aarch64.tar.gz"]
     } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-        Some("windows-x86_64.zip")
+        &["windows-x86_64.zip"]
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some("macos-aarch64.tar.gz")
+        &["macos-arm64.tar.gz", "macos-aarch64.tar.gz"]
     } else {
-        None
+        &[]
     }
+}
+
+/// Does headtracking publish a build for this platform?
+pub fn is_supported() -> bool {
+    !platform_asset_suffixes().is_empty()
+}
+
+/// The file of a release to download: its name and its address.
+fn find_asset<'a>(release: &'a serde_json::Value, suffixes: &[&str]) -> Option<(&'a str, &'a str)> {
+    let assets = release["assets"].as_array()?;
+    suffixes.iter().find_map(|suffix| {
+        assets.iter().find_map(|asset| {
+            let name = asset["name"].as_str()?;
+            (name.starts_with("headtracking-") && name.ends_with(suffix))
+                .then_some((name, asset["browser_download_url"].as_str()?))
+        })
+    })
 }
 
 fn plugin_lib_name() -> &'static str {
@@ -181,9 +199,10 @@ pub fn spawn_install(vpx_install_dir: PathBuf) -> Receiver<HtEvent> {
 }
 
 fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
-    let Some(suffix) = platform_asset_suffix() else {
+    let suffixes = platform_asset_suffixes();
+    if suffixes.is_empty() {
         bail!("no headtracking build for this platform");
-    };
+    }
 
     let _ = tx.send(HtEvent::Status("ht_status_checking"));
     let json = latest_release()?;
@@ -191,24 +210,13 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
         .as_str()
         .context("missing tag_name")?
         .to_string();
-    let asset = json["assets"]
-        .as_array()
-        .context("missing assets")?
-        .iter()
-        .find(|a| {
-            a["name"]
-                .as_str()
-                .is_some_and(|n| n.starts_with("headtracking-") && n.ends_with(suffix))
-        })
-        .with_context(|| format!("no asset ending in {suffix} on release {tag}"))?;
-    let asset_url = asset["browser_download_url"]
-        .as_str()
-        .context("missing download URL")?;
+    let (asset_name, asset_url) = find_asset(&json, suffixes)
+        .with_context(|| format!("no asset ending in {} on release {tag}", suffixes[0]))?;
 
     let _ = tx.send(HtEvent::Status("ht_status_downloading"));
     let tools = tools_dir(vpx_install_dir);
     std::fs::create_dir_all(&tools).context("create headtracking-tools dir")?;
-    let tmp = tools.join(if suffix.ends_with(".zip") {
+    let tmp = tools.join(if asset_name.ends_with(".zip") {
         ".ht_download.zip"
     } else {
         ".ht_download.tar.gz"
@@ -226,7 +234,7 @@ fn install(vpx_install_dir: &Path, tx: &Sender<HtEvent>) -> Result<String> {
     let _ = tx.send(HtEvent::Status("ht_status_installing"));
     // A file the new version no longer has would break its signature.
     let _ = std::fs::remove_dir_all(tools.join(DEMO_APP));
-    let extract_result = if suffix.ends_with(".zip") {
+    let extract_result = if asset_name.ends_with(".zip") {
         crate::updater::extract_zip(&tmp, &tools)
     } else {
         crate::updater::extract_tar_gz(&tmp, &tools)
@@ -320,14 +328,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn suffix_matches_release_matrix() {
-        // On every platform PinReady builds for, the suffix is either a
-        // real release asset suffix or None (greyed button) — never a
-        // panic.
-        let s = platform_asset_suffix();
-        if let Some(s) = s {
-            assert!(s.ends_with(".zip") || s.ends_with(".tar.gz"));
-        }
+    fn the_former_name_of_the_arm_builds_is_still_found() {
+        let release = |names: &[&str]| {
+            let assets: Vec<_> = names
+                .iter()
+                .map(|n| serde_json::json!({ "name": n, "browser_download_url": format!("https://x/{n}") }))
+                .collect();
+            serde_json::json!({ "assets": assets })
+        };
+        let suffixes = ["macos-arm64.tar.gz", "macos-aarch64.tar.gz"];
+        let former = "headtracking-0.0.56-preview-app-macos-aarch64.tar.gz";
+        let current = "headtracking-0.0.57-preview-app-macos-arm64.tar.gz";
+
+        let old = release(&["headtracking-0.0.56-preview-linux-aarch64.tar.gz", former]);
+        assert_eq!(find_asset(&old, &suffixes).unwrap().0, former);
+        // both names are there for a while
+        let both = release(&[
+            "headtracking-0.0.57-preview-app-macos-aarch64.tar.gz",
+            current,
+        ]);
+        assert_eq!(
+            find_asset(&both, &suffixes),
+            Some((current, format!("https://x/{current}").as_str()))
+        );
+        assert_eq!(find_asset(&release(&[]), &suffixes), None);
     }
 
     fn write_plugin(dir: &Path, version: &str) {

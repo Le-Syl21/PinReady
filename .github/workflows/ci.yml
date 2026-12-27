@@ -26,10 +26,10 @@ jobs:
           # libclang the cross 0.2.5 image lacks.
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            label: linux-aarch64
+            label: linux-arm64
           - os: macos-latest
             target: aarch64-apple-darwin
-            label: macos-aarch64
+            label: macos-arm64
           # Native Intel runner: FFmpeg (feature `video`) is built from source
           # and its configure script does not cross-compile from Apple silicon.
           - os: macos-26-intel
@@ -299,7 +299,7 @@ jobs:
             return 1
           }
 
-          for label in macos-aarch64 macos-x86_64; do
+          for label in macos-arm64 macos-x86_64; do
             echo "::group::$label"
             work="$RUNNER_TEMP/$label"
             mkdir -p "$work"
@@ -317,11 +317,11 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Re-upload the signed macOS aarch64 artifact
+      - name: Re-upload the signed macOS arm64 artifact
         uses: actions/upload-artifact@v7
         with:
-          name: pinready-macos-aarch64
-          path: pinready-macos-aarch64.tar.gz
+          name: pinready-macos-arm64
+          path: pinready-macos-arm64.tar.gz
           overwrite: true
 
       - name: Re-upload the signed macOS x86_64 artifact
@@ -406,6 +406,16 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: artifacts
+
+      # Up to 0.34.3, the ARM builds were named aarch64. The programs already installed
+      # look for that name when they update: the same files, under both names. Drop
+      # this step when those versions are gone.
+      - name: Keep the former names of the ARM builds
+        run: |
+          shopt -s nullglob
+          for f in artifacts/*/*-arm64.tar.gz; do
+            cp -v "$f" "${f%arm64*}aarch64${f##*arm64}"
+          done
 
       - name: Create release
         # Action tierce épinglée au SHA du commit, pas au tag : en mars 2026,

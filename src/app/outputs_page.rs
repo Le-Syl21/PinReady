@@ -219,7 +219,7 @@ impl App {
             .get_or_insert_with(|| ht::installed_version(&install_dir))
             .clone();
 
-        let supported = ht::platform_asset_suffix().is_some();
+        let supported = ht::is_supported();
         let running = self.ht_install_rx.is_some();
 
         // Ask GitHub once what the button would actually install: an
