@@ -24,7 +24,7 @@ video = ["dep:ffmpeg-next", "dep:ffmpeg-sys-next"]
 [dependencies]
 libloading = "0.8"
 # UI
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "links", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
 egui = "0.38"
 egui_extras = { version = "0.38", features = ["image", "file"] }
 
