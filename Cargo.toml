@@ -54,7 +54,7 @@ image = { version = "0.25", features = ["png", "jpeg", "webp", "bmp"] }
 # B2S parsing (directb2s backglass thumbnail extraction)
 directb2s = "0.1"
 # The same reader the directb2s crate builds on: lenient fallback for files it refuses.
-quick-xml = "0.42"
+quick-xml = "0.43"
 base64 = "0.23"
 
 # .vpx file parsing — used to extract the embedded backglass preview
