@@ -43,7 +43,7 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 rfd = "0.18"
 
 # File scan
-walkdir = "2.5"
+walkdir = "3.1"
 
 # Images — `jpeg` used to encode backglass blobs stored in the SQLite cache
 # at quality 85 (5× smaller than PNG, visually lossless on photographic
