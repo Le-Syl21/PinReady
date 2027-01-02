@@ -445,9 +445,11 @@ PinReady configures **sensitivity tuning only**:
 
 **Step 4: Volumes** — sliders for `MusicVolume` (backglass) and `SoundVolume` (playfield), range 0–100.
 
+**Step 5: Loudness** — a checkbox for `Loudness` and a slider for `LoudnessTarget` (−40 to −14 LUFS, step 0.5, default −28), both in `[Player]`. They belong to the Le-Syl21/vpinball fork (`Settings_properties.inl`); a VPX without Loudness ignores the two keys and keeps them in the file. PinReady's default is on, VPX's is off: `apply_vpx_defaults()` writes `Loudness = 1` only while the key is unset (absent, or the empty `Loudness =` VPX writes for a default), so an explicit 0, unticked here or turned off in VPX's menu, is never overridden.
+
 Visual diagrams showing speaker placement in cab for each mode (inspired by SSF setup guides).
 
-**Step 5: Audio test sequence**
+**Step 6: Audio test sequence**
 
 Sound assets in `assets/audio/`:
 | File | Role | Size |
@@ -581,7 +583,7 @@ Do not hardcode section names or key names — the ini format evolves.
 **Read the actual ini file at startup** to discover available keys and sections dynamically.
 
 **Never touch `Plugin.PinMAME.*`** — PinReady must never disable PinMAME audio (or any PinMAME setting). Only settings PinReady writes:
-- `[Player]` — PlayfieldDisplay/Width/Height/FullScreen, BGSet, NudgeStrength, MusicVolume, SoundVolume, rendering options
+- `[Player]` — PlayfieldDisplay/Width/Height/FullScreen, BGSet, NudgeStrength, MusicVolume, SoundVolume, Loudness, LoudnessTarget, rendering options
 - `[Backglass]` / `[ScoreView]` / `[Topper]` — Output, Display, Width, Height, **FullScreen** (0 windowed on real Xorg, 1 borderless FS otherwise — see *Display driver + window placement*)
 - `[Input]` — Device.* + Mapping.*
 - `[Plugin.B2SLegacy]` — backglass overlay flags (B2SHideGrill, ScoreViewDMDOverlay, etc.) only when no DMD screen is present

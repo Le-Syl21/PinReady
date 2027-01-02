@@ -233,6 +233,38 @@ impl App {
                 });
         });
 
+        // Loudness: every table at the same level
+        theme::section(
+            ui,
+            &t!("audio_loudness"),
+            Some(&t!("audio_loudness_intro")),
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.checkbox(
+                        &mut self.audio.loudness,
+                        t!("audio_loudness_enable").to_string(),
+                    );
+                    help_marker(ui, &t!("audio_loudness_enable_hint"));
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(t!("audio_loudness_target"));
+                    help_marker(ui, &t!("audio_loudness_target_hint"));
+                    // The level only counts while Loudness is on
+                    ui.add_enabled(
+                        self.audio.loudness,
+                        egui::Slider::new(
+                            &mut self.audio.loudness_target,
+                            audio::LOUDNESS_TARGET_MIN..=audio::LOUDNESS_TARGET_MAX,
+                        )
+                        .step_by(f64::from(audio::LOUDNESS_TARGET_STEP))
+                        .fixed_decimals(1)
+                        .suffix(" LUFS"),
+                    );
+                });
+            },
+        );
+
         // === Tests audio ===
         theme::section(
             ui,

@@ -186,6 +186,22 @@ impl VpxConfig {
         self.get(section, key)?.parse().ok()
     }
 
+    /// An on/off value, read the way VPX reads one: a number (anything but 0
+    /// is on) or one of the words it accepts. `None` when the key is unset,
+    /// which includes the empty `Key =` VPX writes for a default.
+    pub fn get_bool(&self, section: &str, key: &str) -> Option<bool> {
+        let value = self.get(section, key)?;
+        let value = value.trim();
+        if let Ok(number) = value.parse::<i32>() {
+            return Some(number != 0);
+        }
+        match value.to_ascii_lowercase().as_str() {
+            "true" | "on" | "enable" => Some(true),
+            "false" | "off" | "disable" => Some(false),
+            _ => None,
+        }
+    }
+
     pub fn set_i32(&mut self, section: &str, key: &str, value: i32) {
         self.set(section, key, &value.to_string());
     }
@@ -264,11 +280,19 @@ impl VpxConfig {
     ///   the key is still unset: each table is fitted to the screen at
     ///   startup, which also switches it to the Window projection. An
     ///   explicit value (Manual or Fit Table, set in VPX's menu) is kept.
+    /// - `[Player] Loudness` = 1 while the key is still unset: the VPX
+    ///   PinReady installs then plays every table at the same level (VPX's
+    ///   own default is off). An explicit 0, unticked on the Sound page or
+    ///   turned off in VPX's menu, is kept. A VPX without Loudness ignores
+    ///   the key and keeps it in the file.
     pub fn apply_vpx_defaults(&mut self) {
         self.set_i32("Frontend", "SetupDone", 1);
         let cabinet = self.get_i32("Player", "BGSet") == Some(1);
         if cabinet && self.get_i32("Player", "CabinetAutofitMode").is_none() {
             self.set_i32("Player", "CabinetAutofitMode", 2);
+        }
+        if self.get_bool("Player", "Loudness").is_none() {
+            self.set_loudness(true);
         }
     }
 
@@ -314,6 +338,15 @@ impl VpxConfig {
 
     pub fn set_sound_volume(&mut self, volume: i32) {
         self.set_i32("Player", "SoundVolume", volume);
+    }
+
+    pub fn set_loudness(&mut self, on: bool) {
+        self.set_i32("Player", "Loudness", i32::from(on));
+    }
+
+    /// `target` is in LUFS; the caller keeps it inside VPX's range.
+    pub fn set_loudness_target(&mut self, target: f32) {
+        self.set_f32("Player", "LoudnessTarget", target);
     }
 }
 
@@ -500,6 +533,44 @@ mod tests {
         cfg.apply_vpx_defaults();
         assert_eq!(cfg.get_i32("Player", "CabinetAutofitMode"), None);
         assert_eq!(cfg.get_i32("Frontend", "SetupDone"), Some(1));
+    }
+
+    #[test]
+    fn vpx_defaults_turn_loudness_on_only_while_it_is_unset() {
+        // No key, or the empty one VPX writes for a default → on
+        for ini in ["", "[Player]\nLoudness =\n"] {
+            let mut cfg = config_from_str(ini);
+            cfg.apply_vpx_defaults();
+            assert_eq!(cfg.get("Player", "Loudness"), Some("1".to_string()));
+            // The level is left to VPX until someone moves the slider
+            assert_eq!(cfg.get("Player", "LoudnessTarget"), None);
+        }
+
+        // Turned off, in PinReady or in VPX's menu, under any spelling VPX
+        // reads: kept as written
+        for off in ["0", "false", "off", "disable"] {
+            let mut cfg = config_from_str(&format!("[Player]\nLoudness = {off}\n"));
+            cfg.apply_vpx_defaults();
+            assert_eq!(cfg.get("Player", "Loudness"), Some(off.to_string()));
+        }
+    }
+
+    #[test]
+    fn get_bool_reads_what_vpx_reads() {
+        let cfg = config_from_str(
+            "[T]\nA = 1\nB = 0\nC = 7\nD = TRUE\nE = off\nF = Enable\nG = disable\nH =\nI = maybe\n",
+        );
+        let read = |key| cfg.get_bool("T", key);
+        assert_eq!(read("A"), Some(true));
+        assert_eq!(read("B"), Some(false));
+        assert_eq!(read("C"), Some(true));
+        assert_eq!(read("D"), Some(true));
+        assert_eq!(read("E"), Some(false));
+        assert_eq!(read("F"), Some(true));
+        assert_eq!(read("G"), Some(false));
+        assert_eq!(read("H"), None);
+        assert_eq!(read("I"), None);
+        assert_eq!(read("Missing"), None);
     }
 
     #[test]

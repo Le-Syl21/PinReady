@@ -130,6 +130,23 @@ pub enum AudioCommand {
     Quit,
 }
 
+/// Range, step and default of `[Player] LoudnessTarget`, in LUFS, as VPX
+/// declares them (`Settings_properties.inl` of the Le-Syl21/vpinball fork).
+pub const LOUDNESS_TARGET_MIN: f32 = -40.0;
+pub const LOUDNESS_TARGET_MAX: f32 = -14.0;
+pub const LOUDNESS_TARGET_STEP: f32 = 0.5;
+pub const LOUDNESS_TARGET_DEFAULT: f32 = -28.0;
+
+/// `target` brought to a value VPX accepts: inside the range and on a step.
+/// Anything that is not a number gives the default.
+pub fn valid_loudness_target(target: f32) -> f32 {
+    if !target.is_finite() {
+        return LOUDNESS_TARGET_DEFAULT;
+    }
+    let stepped = (target / LOUDNESS_TARGET_STEP).round() * LOUDNESS_TARGET_STEP;
+    stepped.clamp(LOUDNESS_TARGET_MIN, LOUDNESS_TARGET_MAX)
+}
+
 #[derive(Debug, Clone)]
 pub struct AudioConfig {
     pub available_devices: Vec<String>,
@@ -149,6 +166,12 @@ pub struct AudioConfig {
     pub sound_3d_from_ini: bool,
     pub music_volume: i32,
     pub sound_volume: i32,
+    /// Loudness: VPX brings every table to the same level. On unless the
+    /// ini says otherwise (`[Player] Loudness`).
+    pub loudness: bool,
+    /// The level, in LUFS, the tables are brought to
+    /// (`[Player] LoudnessTarget`).
+    pub loudness_target: f32,
     #[allow(dead_code)]
     pub test_phase: AudioTestPhase,
     pub music_looping: bool,
@@ -166,6 +189,8 @@ impl Default for AudioConfig {
             sound_3d_from_ini: false,
             music_volume: 100,
             sound_volume: 100,
+            loudness: true,
+            loudness_target: LOUDNESS_TARGET_DEFAULT,
             test_phase: AudioTestPhase::Idle,
             music_looping: false,
             music_pan: 0.0,
@@ -196,6 +221,14 @@ impl AudioConfig {
         }
         if let Some(v) = config.get_i32("Player", "SoundVolume") {
             self.sound_volume = v;
+        }
+        // Unset (no key, or the `Loudness =` VPX writes for a default) keeps
+        // PinReady's own default, on. An explicit choice is followed.
+        if let Some(v) = config.get_bool("Player", "Loudness") {
+            self.loudness = v;
+        }
+        if let Some(v) = config.get_f32("Player", "LoudnessTarget") {
+            self.loudness_target = valid_loudness_target(v);
         }
     }
 
@@ -280,6 +313,10 @@ impl AudioConfig {
         config.set_sound_3d_mode(self.sound_3d_mode as i32);
         config.set_music_volume(self.music_volume);
         config.set_sound_volume(self.sound_volume);
+        // Always written, so an unticked box stays off: the start-up default
+        // (`apply_vpx_defaults`) only fills a key that is still unset.
+        config.set_loudness(self.loudness);
+        config.set_loudness_target(valid_loudness_target(self.loudness_target));
     }
 
     pub fn enumerate_devices() -> Vec<String> {
@@ -924,6 +961,8 @@ mod tests {
         assert_eq!(cfg.sound_3d_mode, Sound3DMode::FrontStereo);
         assert_eq!(cfg.music_volume, 100);
         assert_eq!(cfg.sound_volume, 100);
+        assert!(cfg.loudness);
+        assert_eq!(cfg.loudness_target, -28.0);
         assert!(!cfg.music_looping);
         assert!((cfg.music_pan - 0.0).abs() < f32::EPSILON);
     }
@@ -977,6 +1016,115 @@ mod tests {
         assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(5));
         assert_eq!(cfg.get_i32("Player", "MusicVolume"), Some(80));
         assert_eq!(cfg.get_i32("Player", "SoundVolume"), Some(60));
+    }
+
+    // --- Loudness ---
+
+    fn loaded(content: &str) -> AudioConfig {
+        let mut audio = AudioConfig::default();
+        audio.load_from_config(&config_from_str(content));
+        audio
+    }
+
+    #[test]
+    fn loudness_is_on_at_the_vpx_default_level_until_the_ini_says_otherwise() {
+        // No key at all, then the empty keys VPX writes for its defaults
+        for ini in ["", "[Player]\nLoudness =\nLoudnessTarget =\n"] {
+            let audio = loaded(ini);
+            assert!(audio.loudness, "{ini:?}");
+            assert_eq!(audio.loudness_target, LOUDNESS_TARGET_DEFAULT, "{ini:?}");
+        }
+        // A fresh setup writes it on, at the default level
+        let mut cfg = config_from_str("");
+        AudioConfig::default().save_to_config(&mut cfg);
+        assert_eq!(cfg.get("Player", "Loudness"), Some("1".to_string()));
+        assert_eq!(cfg.get("Player", "LoudnessTarget"), Some("-28".to_string()));
+    }
+
+    #[test]
+    fn loudness_turned_off_stays_off() {
+        // Every spelling of "off" VPX reads, and the ones of "on"
+        for off in ["0", "false", "off", "Disable"] {
+            assert!(!loaded(&format!("[Player]\nLoudness = {off}\n")).loudness);
+        }
+        for on in ["1", "true", "On", "enable"] {
+            assert!(loaded(&format!("[Player]\nLoudness = {on}\n")).loudness);
+        }
+
+        // Unticked here: written as an explicit 0, which the start-up
+        // defaults leave alone and the next load reads back
+        let mut cfg = config_from_str("");
+        let audio = AudioConfig {
+            loudness: false,
+            ..Default::default()
+        };
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get("Player", "Loudness"), Some("0".to_string()));
+        cfg.apply_vpx_defaults();
+        assert_eq!(cfg.get("Player", "Loudness"), Some("0".to_string()));
+        let mut reloaded = AudioConfig::default();
+        reloaded.load_from_config(&cfg);
+        assert!(!reloaded.loudness);
+    }
+
+    #[test]
+    fn loudness_target_round_trips() {
+        for (target, written) in [
+            (-28.0, "-28"),
+            (-23.5, "-23.5"),
+            (-40.0, "-40"),
+            (-14.0, "-14"),
+        ] {
+            let mut cfg = config_from_str("");
+            let audio = AudioConfig {
+                loudness_target: target,
+                ..Default::default()
+            };
+            audio.save_to_config(&mut cfg);
+            assert_eq!(
+                cfg.get("Player", "LoudnessTarget"),
+                Some(written.to_string())
+            );
+            let mut reloaded = AudioConfig::default();
+            reloaded.load_from_config(&cfg);
+            assert_eq!(reloaded.loudness_target, target);
+        }
+    }
+
+    #[test]
+    fn loudness_target_stays_inside_what_vpx_accepts() {
+        assert_eq!(valid_loudness_target(-60.0), LOUDNESS_TARGET_MIN);
+        assert_eq!(valid_loudness_target(0.0), LOUDNESS_TARGET_MAX);
+        assert_eq!(valid_loudness_target(-27.8), -28.0);
+        assert_eq!(valid_loudness_target(-27.7), -27.5);
+        assert_eq!(valid_loudness_target(f32::NAN), LOUDNESS_TARGET_DEFAULT);
+
+        // Read from a hand-edited ini
+        assert_eq!(
+            loaded("[Player]\nLoudnessTarget = -3\n").loudness_target,
+            -14.0
+        );
+        assert_eq!(
+            loaded("[Player]\nLoudnessTarget = -90\n").loudness_target,
+            -40.0
+        );
+        assert_eq!(
+            loaded("[Player]\nLoudnessTarget = -20.2\n").loudness_target,
+            -20.0
+        );
+        assert_eq!(
+            loaded("[Player]\nLoudnessTarget = loud\n").loudness_target,
+            -28.0
+        );
+
+        // And never written out of range, whatever the struct holds
+        let mut cfg = config_from_str("");
+        let audio = AudioConfig {
+            loudness_target: 12.0,
+            ..Default::default()
+        };
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get("Player", "LoudnessTarget"), Some("-14".to_string()));
     }
 
     // --- mono_to_71 ---
