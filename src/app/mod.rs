@@ -1505,16 +1505,27 @@ impl App {
     ) -> (f32, i32, i32, i32, i32, i32, i32, f32, bool, bool, bool) {
         (
             config.get_f32("Player", "AAFactor").unwrap_or(1.0),
-            config.get_i32("Player", "MSAASamples").unwrap_or(0),
+            config
+                .get_choice("Player", "MSAASamples", &rendering_page::MSAA_LABELS)
+                .unwrap_or(0),
             effects::load_fxaa(config),
-            config.get_i32("Player", "Sharpen").unwrap_or(0),
-            config.get_i32("Player", "PFReflection").unwrap_or(5),
+            config
+                .get_choice("Player", "Sharpen", &rendering_page::SHARPEN_LABELS)
+                .unwrap_or(0),
+            config
+                .get_choice("Player", "PFReflection", &rendering_page::REFLECTION_LABELS)
+                .unwrap_or(5),
             config.get_i32("Player", "MaxTexDimension").unwrap_or(16384),
-            config.get_i32("Player", "SyncMode").unwrap_or(3),
+            config
+                .get_choice("Player", "SyncMode", &rendering_page::SYNC_LABELS)
+                .unwrap_or(3),
             config.get_f32("Player", "MaxFramerate").unwrap_or(-1.0),
             // ShowFPS: 0 = off, 1 = FPS overlay, 2 = full perf stats. PinReady
             // recommends the FPS overlay on — pre-checked when unset.
-            config.get_i32("Player", "ShowFPS").unwrap_or(1) != 0,
+            config
+                .get_choice("Player", "ShowFPS", &rendering_page::SHOW_FPS_LABELS)
+                .unwrap_or(1)
+                != 0,
             // BallAntiStretch: keep the ball round. VPX defaults it off, but
             // PinReady recommends it on — pre-checked when unset.
             config.get_i32("Player", "BallAntiStretch").unwrap_or(1) != 0,

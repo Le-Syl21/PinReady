@@ -227,9 +227,14 @@ impl App {
         self.config
             .set_f32("Player", "MaxFramerate", self.max_framerate);
         self.effects.save(&mut self.config);
-        // 0 = off, 1 = FPS overlay (2 = full perf stats, not offered here).
-        self.config
-            .set_i32("Player", "ShowFPS", if self.show_fps { 1 } else { 0 });
+        // 0 = off, 1 = FPS overlay. 2 (full perf stats) is not offered here:
+        // set in VPX, it stays while the box stays ticked.
+        let show_fps = rendering_page::show_fps_to_save(
+            self.show_fps,
+            self.config
+                .get_choice("Player", "ShowFPS", &rendering_page::SHOW_FPS_LABELS),
+        );
+        self.config.set_i32("Player", "ShowFPS", show_fps);
         // Keep the ball round (compensate render stretch).
         self.config.set_i32(
             "Player",

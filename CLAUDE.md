@@ -601,7 +601,8 @@ Only write back keys that already exist in the file, or that are explicitly docu
 **Rendering options the wizard exposes** (`[Player]`):
 - `SyncMode` — the four VPX values surfaced in the combo: `0` No sync, `1` Vertical sync, `2` Adaptive sync, `3` Frame pacing (VPX's own default). Each has an explanatory tooltip.
 - `MaxFramerate` — auto-set to the playfield's detected refresh rate. Three states as in VPX: `-1` the screen's rate, `0` no limit (only counts with `SyncMode = 0`), or a number from 24 to 1000.
-- `ShowFPS` — FPS overlay, pre-checked (`1`).
+- `ShowFPS` — FPS overlay, pre-checked (`1`). VPX also has `2` (the full performance figures): set there, it is kept for as long as the box stays ticked.
+- The lists of the page (`SyncMode`, `MSAASamples`, `FXAA`, `Sharpen`, `PFReflection`, `ShowFPS`) are read as VPX reads them: the number, or VPX's own label written by hand (`VpxConfig::get_choice`).
 - `BallAntiStretch` — "Round ball", pre-checked (`1` — VPX defaults it off): compensates the render stretch that makes the ball look egg-shaped in fast motion. Cosmetic only.
 - AA (`AAFactor`, 0.5–2 in steps of 0.05) / MSAA / FXAA / Sharpen / PFReflection / MaxTexDimension.
 - `FXAA` and `SSRefl` follow VPX 10.9: Quality FAAA (`7`) and on. VPX uses those defaults on a screen and turns both off in VR **only while the key is unset**, so `effects.rs` leaves the key unset as long as it holds the default (`save_fxaa`, `Effects::save`) and writes it once the user picks something else. A value already in the ini is never replaced by a default.

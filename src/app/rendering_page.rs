@@ -1,5 +1,33 @@
 use super::*;
 
+/// VPX's labels of the lists of this page, in order: what a hand-written ini
+/// may hold instead of the number (`VpxConfig::get_choice`).
+pub(super) const MSAA_LABELS: [&str; 4] = ["Disabled", "4 Samples", "6 Samples", "8 Samples"];
+pub(super) const SHARPEN_LABELS: [&str; 3] = ["Disabled", "CAS", "Bilateral CAS"];
+pub(super) const REFLECTION_LABELS: [&str; 6] = [
+    "Disable Reflections",
+    "Balls Only",
+    "Static Only",
+    "Static & Balls",
+    "Static & Unsynced Dynamic",
+    "Dynamic",
+];
+pub(super) const SYNC_LABELS: [&str; 4] =
+    ["No Sync", "Vertical Sync", "Adaptive Sync", "Frame Pacing"];
+pub(super) const SHOW_FPS_LABELS: [&str; 3] = ["Disable", "FPS", "Full"];
+
+/// What to write in `[Player] ShowFPS` for the box of this page. VPX has
+/// three values: 0 off, 1 the FPS counter, 2 the full performance figures.
+/// The box only says on or off: a 2 chosen in VPX stays for as long as the
+/// box stays ticked. `current` is what the ini holds.
+pub(super) fn show_fps_to_save(ticked: bool, current: Option<i32>) -> i32 {
+    match (ticked, current) {
+        (false, _) => 0,
+        (true, Some(shown)) if shown > 0 => shown,
+        (true, _) => 1,
+    }
+}
+
 /// What `[Player] MaxFramerate` asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FrameLimit {
@@ -507,5 +535,50 @@ mod tests {
         assert_eq!(FrameLimit::of(0.0), FrameLimit::Unlimited);
         assert_eq!(FrameLimit::of(24.0), FrameLimit::Number);
         assert_eq!(FrameLimit::of(144.0), FrameLimit::Number);
+    }
+
+    #[test]
+    fn the_full_performance_figures_chosen_in_vpx_are_kept() {
+        // The box of a fresh setup, then the box unticked
+        assert_eq!(show_fps_to_save(true, None), 1);
+        assert_eq!(show_fps_to_save(true, Some(0)), 1);
+        assert_eq!(show_fps_to_save(false, Some(1)), 0);
+        // 2 is VPX's "Full": not offered here, and not brought back to 1
+        assert_eq!(show_fps_to_save(true, Some(2)), 2);
+        assert_eq!(show_fps_to_save(true, Some(1)), 1);
+        // Unticked here: off, whatever VPX had
+        assert_eq!(show_fps_to_save(false, Some(2)), 0);
+    }
+
+    #[test]
+    fn the_lists_of_the_page_are_read_as_vpx_reads_them() {
+        let dir = std::env::temp_dir().join(format!("pinready-picture-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("VPinballX.ini");
+        std::fs::write(&path, "[Player]\n").unwrap();
+        let mut config = VpxConfig::load(Some(&path)).unwrap();
+        // Unset: VPX's defaults, and the two boxes PinReady pre-ticks
+        let (_, msaa, fxaa, sharpen, reflection, _, sync, _, show_fps, _, _) =
+            App::load_rendering_config(&config);
+        assert_eq!((msaa, fxaa, sharpen, reflection, sync), (0, 7, 0, 5, 3));
+        assert!(show_fps);
+
+        // Labels written by hand, as VPX spells them
+        config.set("Player", "MSAASamples", "6 Samples");
+        config.set("Player", "Sharpen", "Bilateral CAS");
+        config.set("Player", "PFReflection", "Static Only");
+        config.set("Player", "SyncMode", "Vertical Sync");
+        config.set("Player", "ShowFPS", "Disable");
+        let (_, msaa, _, sharpen, reflection, _, sync, _, show_fps, _, _) =
+            App::load_rendering_config(&config);
+        assert_eq!((msaa, sharpen, reflection, sync), (2, 2, 2, 1));
+        assert!(!show_fps);
+
+        // Numbers, which is what VPX and PinReady write
+        config.set("Player", "SyncMode", "0");
+        config.set("Player", "ShowFPS", "2");
+        let (_, _, _, _, _, _, sync, _, show_fps, _, _) = App::load_rendering_config(&config);
+        assert_eq!(sync, 0);
+        assert!(show_fps);
     }
 }
