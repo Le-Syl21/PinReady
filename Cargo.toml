@@ -155,7 +155,7 @@ winapi = { version = "0.3", features = ["winver", "winnt"] }
 # Reading a monitor's EDID out of the registry: the only place Windows keeps
 # the panel's own account of itself, and listing monitors in winit's order
 # (monitor_order.rs). Already in the tree via accesskit.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
