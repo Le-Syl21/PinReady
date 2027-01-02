@@ -122,7 +122,7 @@ impl App {
                             channels,
                             suggested
                         );
-                        self.audio.sound_3d_mode = suggested;
+                        self.audio.choose_sound_3d_mode(suggested);
                     }
                 }
             },
@@ -144,8 +144,16 @@ impl App {
                         Sound3DMode::SsfLegacy => t!("audio_mode_ssf_legacy_hint"),
                         Sound3DMode::SsfNew => t!("audio_mode_ssf_new_hint"),
                     };
-                    ui.radio_value(&mut self.audio.sound_3d_mode, *mode, t!(mode.label()))
-                        .on_hover_text(hint);
+                    // A click is a choice, on the mode already shown too: it
+                    // is what replaces a mode set in VPX and not offered here
+                    let selected = self.audio.sound_3d_mode == *mode;
+                    if ui
+                        .radio(selected, t!(mode.label()))
+                        .on_hover_text(hint)
+                        .clicked()
+                    {
+                        self.audio.choose_sound_3d_mode(*mode);
+                    }
                 }
 
                 // Wiring guide based on selected mode

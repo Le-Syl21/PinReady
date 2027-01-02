@@ -40,6 +40,13 @@ impl Sound3DMode {
         }
     }
 
+    /// Whether `v`, a `Sound3D` value read from the ini, is one of the modes
+    /// offered here. VPX has more: 6 is "Front right channel only", the
+    /// playfield half of a split stereo output.
+    pub fn offers(v: i32) -> bool {
+        Self::all().iter().any(|mode| *mode as i32 == v)
+    }
+
     pub fn all() -> &'static [Sound3DMode] {
         &[
             Self::FrontStereo,
@@ -158,6 +165,11 @@ pub struct AudioConfig {
     /// channel count and pre-select the matching Sound3D mode.
     pub prev_device_pf: String,
     pub sound_3d_mode: Sound3DMode,
+    /// A `Sound3D` value set in VPX that this page does not offer. It reads
+    /// as the first mode, and is remembered so saving does not wipe it: it
+    /// stays in the ini until a mode is chosen here
+    /// (`choose_sound_3d_mode`).
+    pub sound_3d_unoffered: Option<i32>,
     /// Was `Sound3D` actually present in `VPinballX.ini`? `false` on
     /// a first-install (no ini) or a config that's been reset; the
     /// audio wizard page uses this to run a one-shot auto-detection
@@ -186,6 +198,7 @@ impl Default for AudioConfig {
             device_pf: String::new(),
             prev_device_pf: String::new(),
             sound_3d_mode: Sound3DMode::FrontStereo,
+            sound_3d_unoffered: None,
             sound_3d_from_ini: false,
             music_volume: 100,
             sound_volume: 100,
@@ -212,8 +225,10 @@ impl AudioConfig {
         self.prev_device_pf = self.device_pf.clone();
         if let Some(v) = config.get_i32("Player", "Sound3D") {
             self.sound_3d_mode = Sound3DMode::from_i32(v);
+            self.sound_3d_unoffered = (!Sound3DMode::offers(v)).then_some(v);
             self.sound_3d_from_ini = true;
         } else {
+            self.sound_3d_unoffered = None;
             self.sound_3d_from_ini = false;
         }
         if let Some(v) = config.get_i32("Player", "MusicVolume") {
@@ -307,10 +322,22 @@ impl AudioConfig {
         }
     }
 
+    /// Choose the playfield output mode, as the Sound page does for the user
+    /// or after detecting the sound card: from then on this mode is the one
+    /// saved, whatever the ini held.
+    pub fn choose_sound_3d_mode(&mut self, mode: Sound3DMode) {
+        self.sound_3d_mode = mode;
+        self.sound_3d_unoffered = None;
+    }
+
     pub fn save_to_config(&self, config: &mut crate::config::VpxConfig) {
         config.set_sound_device_bg(&self.device_bg);
         config.set_sound_device_pf(&self.device_pf);
-        config.set_sound_3d_mode(self.sound_3d_mode as i32);
+        // A mode set in VPX that this page does not offer stays as it is
+        // until a mode is chosen here
+        if self.sound_3d_unoffered.is_none() {
+            config.set_sound_3d_mode(self.sound_3d_mode as i32);
+        }
         config.set_music_volume(self.music_volume);
         config.set_sound_volume(self.sound_volume);
         // Always written, so an unticked box stays off: the start-up default
@@ -1016,6 +1043,34 @@ mod tests {
         assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(5));
         assert_eq!(cfg.get_i32("Player", "MusicVolume"), Some(80));
         assert_eq!(cfg.get_i32("Player", "SoundVolume"), Some(60));
+    }
+
+    #[test]
+    fn a_sound_3d_mode_not_offered_here_survives_a_save() {
+        // 6 is VPX's "Front right channel only"
+        let mut cfg = config_from_str("[Player]\nSound3D = 6\nMusicVolume = 40\n");
+        let mut audio = AudioConfig::default();
+        audio.load_from_config(&cfg);
+        assert_eq!(audio.sound_3d_mode, Sound3DMode::FrontStereo);
+        assert_eq!(audio.sound_3d_unoffered, Some(6));
+
+        // Saving the page (another setting changed) leaves the mode alone
+        audio.music_volume = 55;
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(6));
+        assert_eq!(cfg.get_i32("Player", "MusicVolume"), Some(55));
+
+        // Choosing a mode here replaces it, the first one included
+        audio.choose_sound_3d_mode(Sound3DMode::FrontStereo);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(0));
+
+        // The modes offered here are never held back
+        for mode in Sound3DMode::all() {
+            assert!(Sound3DMode::offers(*mode as i32));
+        }
+        assert!(!Sound3DMode::offers(6));
+        assert!(!Sound3DMode::offers(-1));
     }
 
     // --- Loudness ---
