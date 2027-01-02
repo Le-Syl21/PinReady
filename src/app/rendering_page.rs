@@ -1,5 +1,28 @@
 use super::*;
 
+/// What `[Player] MaxFramerate` asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FrameLimit {
+    /// -1, VPX's default: as many images as the playfield screen shows.
+    Screen,
+    /// 0: no limit at all.
+    Unlimited,
+    /// Any other value: that many images per second, 24 at least.
+    Number,
+}
+
+impl FrameLimit {
+    fn of(max_framerate: f32) -> Self {
+        if max_framerate < 0.0 {
+            Self::Screen
+        } else if max_framerate == 0.0 {
+            Self::Unlimited
+        } else {
+            Self::Number
+        }
+    }
+}
+
 impl App {
     pub(super) fn render_rendering_page(&mut self, ui: &mut egui::Ui) {
         theme::page_header(ui, &t!("rendering_heading"), Some(&t!("rendering_desc")));
@@ -51,26 +74,49 @@ impl App {
                             .find(|d| d.role == DisplayRole::Playfield)
                             .map(|d| d.refresh_rate)
                             .unwrap_or(60.0);
-                        // -1 is VPX's "follow the screen": shown as "Max", never as a number.
+                        // The three things VPX reads in MaxFramerate. -1 is
+                        // "follow the screen", shown as "Max"; 0 is "no limit";
+                        // neither is ever shown as a number. The row shows the
+                        // current one, then a button for each of the two others.
+                        let limit = FrameLimit::of(self.max_framerate);
                         ui.horizontal(|ui| {
-                            if self.max_framerate < 0.0 {
-                                theme::field_label(
-                                    ui,
-                                    &t!("rendering_fps_max", hz = format!("{:.0}", pf_refresh)),
-                                );
-                                if ui.button(t!("rendering_fps_set_number")).clicked() {
-                                    self.max_framerate = pf_refresh.round().max(24.0);
+                            match limit {
+                                FrameLimit::Screen => {
+                                    theme::field_label(
+                                        ui,
+                                        &t!("rendering_fps_max", hz = format!("{:.0}", pf_refresh)),
+                                    );
                                 }
-                            } else {
-                                ui.add(
-                                    egui::DragValue::new(&mut self.max_framerate)
-                                        .range(24.0..=1000.0)
-                                        .speed(1.0)
-                                        .suffix(format!(" {}", t!("rendering_fps_unit"))),
-                                );
-                                if ui.button(t!("rendering_fps_max_button")).clicked() {
-                                    self.max_framerate = -1.0;
+                                FrameLimit::Unlimited => {
+                                    theme::field_label(ui, &t!("rendering_fps_unlimited"))
+                                        .on_hover_text(t!("rendering_fps_unlimited_hint"));
                                 }
+                                FrameLimit::Number => {
+                                    ui.add(
+                                        egui::DragValue::new(&mut self.max_framerate)
+                                            .range(24.0..=1000.0)
+                                            .speed(1.0)
+                                            .suffix(format!(" {}", t!("rendering_fps_unit"))),
+                                    );
+                                }
+                            }
+                            if limit != FrameLimit::Number
+                                && ui.button(t!("rendering_fps_set_number")).clicked()
+                            {
+                                self.max_framerate = pf_refresh.round().max(24.0);
+                            }
+                            if limit != FrameLimit::Screen
+                                && ui.button(t!("rendering_fps_max_button")).clicked()
+                            {
+                                self.max_framerate = -1.0;
+                            }
+                            if limit != FrameLimit::Unlimited
+                                && ui
+                                    .button(t!("rendering_fps_unlimited"))
+                                    .on_hover_text(t!("rendering_fps_unlimited_hint"))
+                                    .clicked()
+                            {
+                                self.max_framerate = 0.0;
                             }
                         });
                         ui.end_row();
@@ -129,7 +175,8 @@ impl App {
                             help_marker(ui, &t!("rendering_aa_hint"));
                         });
                         ui.horizontal(|ui| {
-                            ui.add(egui::Slider::new(&mut self.aa_factor, 0.5..=2.0).step_by(0.25));
+                            // VPX's own range and step
+                            ui.add(egui::Slider::new(&mut self.aa_factor, 0.5..=2.0).step_by(0.05));
                             let tip = if self.aa_factor < 0.8 {
                                 t!("rendering_aa_perf")
                             } else if self.aa_factor <= 1.1 {
@@ -446,5 +493,19 @@ impl App {
                     });
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_frame_limit_reads_the_three_meanings_of_vpx() {
+        assert_eq!(FrameLimit::of(-1.0), FrameLimit::Screen);
+        // 0 is "no limit": it must not be shown, and clamped, as a number
+        assert_eq!(FrameLimit::of(0.0), FrameLimit::Unlimited);
+        assert_eq!(FrameLimit::of(24.0), FrameLimit::Number);
+        assert_eq!(FrameLimit::of(144.0), FrameLimit::Number);
     }
 }

@@ -202,6 +202,25 @@ impl VpxConfig {
         }
     }
 
+    /// A list value, read the way VPX reads one: the number of the entry
+    /// (what VPX writes), or its label spelled as VPX spells it. `labels`
+    /// are VPX's own, in order, the first one being 0. `None` when the key is
+    /// unset or holds something VPX does not take either (it then falls back
+    /// to its default).
+    pub fn get_choice(&self, section: &str, key: &str, labels: &[&str]) -> Option<i32> {
+        let value = self.get(section, key)?;
+        let value = value.trim();
+        if let Ok(index) = value.parse::<i32>() {
+            return usize::try_from(index)
+                .is_ok_and(|i| i < labels.len())
+                .then_some(index);
+        }
+        labels
+            .iter()
+            .position(|label| *label == value)
+            .and_then(|i| i32::try_from(i).ok())
+    }
+
     pub fn set_i32(&mut self, section: &str, key: &str, value: i32) {
         self.set(section, key, &value.to_string());
     }
@@ -330,6 +349,25 @@ impl VpxConfig {
 
     pub fn set_sound_3d_mode(&mut self, mode: i32) {
         self.set_i32("Player", "Sound3D", mode);
+    }
+
+    /// How the backglass sound is sent to its output (VPX 10.9).
+    pub fn set_sound_3d_backglass(&mut self, mode: i32) {
+        self.set_i32("Player", "Sound3DBackglass", mode);
+    }
+
+    /// The haptic output of VPX 10.9, a copy of the playfield sounds for
+    /// shakers and exciters. An empty name turns it off.
+    pub fn set_sound_device_haptic(&mut self, device: &str) {
+        self.set("Player", "SoundDeviceHaptic", device);
+    }
+
+    pub fn set_sound_3d_haptic(&mut self, mode: i32) {
+        self.set_i32("Player", "Sound3DHaptic", mode);
+    }
+
+    pub fn set_haptic_volume(&mut self, volume: i32) {
+        self.set_i32("Player", "HapticVolume", volume);
     }
 
     pub fn set_music_volume(&mut self, volume: i32) {
@@ -574,6 +612,28 @@ mod tests {
     }
 
     #[test]
+    fn get_choice_reads_what_vpx_reads() {
+        let labels = ["Disabled", "Fast FXAA", "Standard FXAA"];
+        let cfg = config_from_str(
+            "[T]\nA = 0\nB = 2\nC = 3\nD = -1\nE = Fast FXAA\nF = fast fxaa\nG =\nH = Disabled\n",
+        );
+        let read = |key| cfg.get_choice("T", key, &labels);
+        // The number of an entry, as VPX writes it
+        assert_eq!(read("A"), Some(0));
+        assert_eq!(read("B"), Some(2));
+        // A number outside the list is not a value: VPX uses its default
+        assert_eq!(read("C"), None);
+        assert_eq!(read("D"), None);
+        // A label written by hand, spelled exactly as VPX spells it
+        assert_eq!(read("E"), Some(1));
+        assert_eq!(read("H"), Some(0));
+        assert_eq!(read("F"), None);
+        // Unset: the empty key VPX writes for a default, or no key
+        assert_eq!(read("G"), None);
+        assert_eq!(read("Missing"), None);
+    }
+
+    #[test]
     fn input_mapping_roundtrip() {
         let mut cfg = config_from_str("");
         cfg.set_input_mapping("LeftFlipper", "Key;42");
@@ -608,6 +668,22 @@ mod tests {
         assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(5));
         assert_eq!(cfg.get_i32("Player", "MusicVolume"), Some(80));
         assert_eq!(cfg.get_i32("Player", "SoundVolume"), Some(60));
+    }
+
+    #[test]
+    fn audio_config_setters_of_vpx_10_9() {
+        let mut cfg = config_from_str("");
+        cfg.set_sound_3d_backglass(1);
+        cfg.set_sound_device_haptic("Shaker amp");
+        cfg.set_sound_3d_haptic(6);
+        cfg.set_haptic_volume(45);
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(1));
+        assert_eq!(
+            cfg.get("Player", "SoundDeviceHaptic"),
+            Some("Shaker amp".to_string())
+        );
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(6));
+        assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(45));
     }
 
     #[test]

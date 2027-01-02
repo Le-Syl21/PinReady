@@ -30,6 +30,11 @@ pub struct TiltConfig {
     /// recommended: it is the one thing that shows, while playing, whether a
     /// shove is about to tilt the table, and so whether the settings feel right.
     pub plumb_enabled: bool,
+    /// `Player/PlumbOverlay` (VPX 10.9): whether the plumb is drawn over the
+    /// table while playing. On by default, as in VPX. It only counts while
+    /// the plumb is simulated, and VPX's own nudge settings page shows the
+    /// plumb whatever this says.
+    pub plumb_overlay: bool,
     /// `Player/NudgeStrength`, 0–200 %: how much the picture shakes on a nudge.
     /// Off by default here: a cabinet really moves, and moving the picture on
     /// top of it is a second shake for one nudge.
@@ -73,6 +78,7 @@ impl Default for TiltConfig {
             nudge_deadzone_pct: 0.0,
             nudge_sensor_type: 1,
             plumb_enabled: true,
+            plumb_overlay: true,
             visual_nudge_pct: 100.0,
         }
     }
@@ -293,8 +299,12 @@ impl TiltConfig {
         if let Some(v) = config.get_i32("Input", "Mapping.Nudge0.Type") {
             self.nudge_sensor_type = v;
         }
-        if let Some(v) = config.get_i32("Player", "SimulatedPlumb") {
-            self.plumb_enabled = v != 0;
+        // Read the way VPX reads an on/off value; unset keeps the default
+        if let Some(v) = config.get_bool("Player", "SimulatedPlumb") {
+            self.plumb_enabled = v;
+        }
+        if let Some(v) = config.get_bool("Player", "PlumbOverlay") {
+            self.plumb_overlay = v;
         }
         if let Some(v) = config.get_f32("Player", "NudgeStrength") {
             self.visual_nudge_pct = (v * 100.0).clamp(0.0, NUDGE_STRENGTH_MAX_PCT);
@@ -306,6 +316,7 @@ impl TiltConfig {
 
     pub fn save_to_config(&self, config: &mut crate::config::VpxConfig) {
         config.set_i32("Player", "SimulatedPlumb", i32::from(self.plumb_enabled));
+        config.set_i32("Player", "PlumbOverlay", i32::from(self.plumb_overlay));
         config.set_f32("Player", "NudgeStrength", self.visual_nudge_pct / 100.0);
         config.set_plumb_damping(self.plumb_damping);
         // Inverted mapping: 0% (insensitive) → 4°, 100% (ultra-sensitive) → 0.15°.
@@ -389,6 +400,40 @@ mod tests {
         blank.load_from_config(&config_from_str("[Player]\nNudgeStrength = \n"));
         assert!(blank.plumb_enabled);
         assert_eq!(blank.visual_nudge_pct, 0.0);
+    }
+
+    #[test]
+    fn the_plumb_is_drawn_unless_the_ini_says_otherwise() {
+        // VPX 10.9's default, with no key and with the empty key VPX writes
+        assert!(TiltConfig::default().plumb_overlay);
+        for ini in ["[Player]\n", "[Player]\nPlumbOverlay =\n"] {
+            let mut tilt = TiltConfig::default();
+            tilt.load_from_config(&config_from_str(ini));
+            assert!(tilt.plumb_overlay, "{ini:?}");
+        }
+        // Hidden in VPX's menu, or by hand with a word VPX reads
+        for off in ["0", "false", "Off"] {
+            let mut tilt = TiltConfig::default();
+            tilt.load_from_config(&config_from_str(&format!(
+                "[Player]\nPlumbOverlay = {off}\n"
+            )));
+            assert!(!tilt.plumb_overlay, "{off}");
+            // ...which does not switch the plumb itself off
+            assert!(tilt.plumb_enabled, "{off}");
+        }
+        // Unticked here: an explicit 0, read back, and the simulation stays
+        let mut cfg = config_from_str("[Player]\n");
+        let tilt = TiltConfig {
+            plumb_overlay: false,
+            ..TiltConfig::default()
+        };
+        tilt.save_to_config(&mut cfg);
+        assert_eq!(cfg.get("Player", "PlumbOverlay"), Some("0".to_string()));
+        assert_eq!(cfg.get("Player", "SimulatedPlumb"), Some("1".to_string()));
+        let mut back = TiltConfig::default();
+        back.load_from_config(&cfg);
+        assert!(!back.plumb_overlay);
+        assert!(back.plumb_enabled);
     }
 
     #[test]

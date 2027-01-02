@@ -1,5 +1,36 @@
 use super::*;
 
+/// VPX's range for `[Player] ScreenPlayerZ`, the height of the player's eyes
+/// above the playfield screen, in cm. Its default is 70.
+pub(super) const EYE_HEIGHT_MIN: f32 = 30.0;
+pub(super) const EYE_HEIGHT_MAX: f32 = 100.0;
+/// The eyes sit about this far below the top of the head, in cm.
+pub(super) const EYES_BELOW_HEAD: f32 = 12.0;
+
+/// The eye height of a player standing at a lockbar, before VPX's range is
+/// applied: what the two heights of the cabinet drawing add up to.
+fn raw_eye_height(player_height: f32, lockbar_height: f32) -> f32 {
+    player_height - EYES_BELOW_HEAD - lockbar_height
+}
+
+/// The eye height of a player standing at a lockbar, inside VPX's range.
+pub(super) fn eye_height(player_height: f32, lockbar_height: f32) -> f32 {
+    raw_eye_height(player_height, lockbar_height).clamp(EYE_HEIGHT_MIN, EYE_HEIGHT_MAX)
+}
+
+/// The eye height to keep once the cabinet drawing has been shown. `current`
+/// is what the ini held: it stands for as long as the two heights it gave
+/// have not moved, outside VPX's range too (a value set by hand is not
+/// rewritten just because the page was opened). Once one of them moves, the
+/// eye height follows, inside the range.
+fn eye_height_after_edit(current: f32, player_height: f32, lockbar_height: f32) -> f32 {
+    if (raw_eye_height(player_height, lockbar_height) - current).abs() < 0.01 {
+        current
+    } else {
+        eye_height(player_height, lockbar_height)
+    }
+}
+
 impl App {
     pub(super) fn render_screens_page(&mut self, ui: &mut egui::Ui) {
         // System probe — shown only on the first wizard page so users
@@ -316,8 +347,11 @@ impl App {
                         .on_hover_text(t!("screens_mode_desktop_hint"));
                     ui.radio_value(&mut self.view_mode, 1, t!("screens_mode_cabinet"))
                         .on_hover_text(t!("screens_mode_cabinet_hint"));
-                    ui.radio_value(&mut self.view_mode, 2, t!("screens_mode_fss"))
-                        .on_hover_text(t!("screens_mode_fss_hint"));
+                    // BGSet 2 is VPX's "Desktop (no FSS)": the desktop view
+                    // on every table, where 0 takes the Full Single Screen
+                    // view of the tables that have one.
+                    ui.radio_value(&mut self.view_mode, 2, t!("screens_mode_desktop_no_fss"))
+                        .on_hover_text(t!("screens_mode_desktop_no_fss_hint"));
                 });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -770,7 +804,8 @@ impl App {
             }
         }
 
-        self.player_z = (self.player_height - 12.0 - self.lockbar_height).max(0.0);
+        self.player_z =
+            eye_height_after_edit(self.player_z, self.player_height, self.lockbar_height);
     }
 
     /// Render the cabinet dimension values panel (right side of the diagram).
@@ -858,6 +893,18 @@ impl App {
                 value = format!("{:.0}", self.player_z)
             ));
             ui.label(t!("cabinet_eye_formula"));
+            // Said only when the two heights ask for more, or less, than VPX takes
+            let raw = raw_eye_height(self.player_height, self.lockbar_height);
+            if !(EYE_HEIGHT_MIN..=EYE_HEIGHT_MAX).contains(&raw) {
+                ui.colored_label(
+                    theme::pal(ui.ctx()).warning,
+                    t!(
+                        "cabinet_eye_limit",
+                        min = format!("{EYE_HEIGHT_MIN:.0}"),
+                        max = format!("{EYE_HEIGHT_MAX:.0}")
+                    ),
+                );
+            }
         });
     }
 }
@@ -926,5 +973,48 @@ impl App {
                 ));
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_eye_height_stays_inside_what_vpx_takes() {
+        // VPX's default setup: 167 cm at a lockbar 85 cm high
+        assert_eq!(eye_height(167.0, 85.0), 70.0);
+        // A tall player at a low lockbar, a child at a high one
+        assert_eq!(eye_height(210.0, 60.0), EYE_HEIGHT_MAX);
+        assert_eq!(eye_height(110.0, 95.0), EYE_HEIGHT_MIN);
+        // The ends of the two controls
+        assert_eq!(eye_height(250.0, 0.0), 100.0);
+        assert_eq!(eye_height(75.0, 250.0), 30.0);
+    }
+
+    #[test]
+    fn an_eye_height_from_the_ini_stands_until_a_height_moves() {
+        // Inside the range: shown and kept as it is
+        let (z, lockbar) = (64.5_f32, 90.0_f32);
+        let height = z + lockbar + EYES_BELOW_HEAD;
+        assert_eq!(eye_height_after_edit(z, height, lockbar), z);
+
+        // Outside VPX's range (set by hand, or by an older PinReady): opening
+        // the page does not rewrite it
+        for z in [118.0_f32, 12.0] {
+            let height = z + lockbar + EYES_BELOW_HEAD;
+            assert_eq!(eye_height_after_edit(z, height, lockbar), z);
+            // The player height is moved by 1 cm: back inside the range
+            let moved = eye_height_after_edit(z, height + 1.0, lockbar);
+            assert!(
+                (EYE_HEIGHT_MIN..=EYE_HEIGHT_MAX).contains(&moved),
+                "{moved}"
+            );
+            // And it stays there on the next frames
+            assert_eq!(eye_height_after_edit(moved, height + 1.0, lockbar), moved);
+        }
+
+        // A lockbar raised by 10 cm lowers the eyes by as much
+        assert_eq!(eye_height_after_edit(70.0, 167.0, 95.0), 60.0);
     }
 }

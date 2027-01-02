@@ -66,6 +66,27 @@ impl App {
                             });
                         ui.end_row();
 
+                        // Sound3DBackglass: both speakers, or the left one
+                        // only when the right one is the playfield's
+                        ui.horizontal(|ui| {
+                            ui.label(t!("audio_bg_mode"));
+                            help_marker(ui, &t!("audio_bg_mode_hint"));
+                        });
+                        egui::ComboBox::from_id_salt("backglass_mode")
+                            .selected_text(t!(self.audio.backglass_mode.label()))
+                            .show_ui(ui, |ui| {
+                                for mode in audio::BackglassMode::all() {
+                                    // A click is a choice, on the mode
+                                    // already shown too (see the playfield
+                                    // modes below)
+                                    let selected = self.audio.backglass_mode == *mode;
+                                    if ui.selectable_label(selected, t!(mode.label())).clicked() {
+                                        self.audio.choose_backglass_mode(*mode);
+                                    }
+                                }
+                            });
+                        ui.end_row();
+
                         ui.horizontal(|ui| {
                             ui.label(t!("audio_playfield"));
                             help_marker(ui, &t!("audio_device_pf_hint"));
@@ -136,20 +157,12 @@ impl App {
             |ui| {
                 help_marker(ui, &t!("audio_mode_help"));
                 for mode in Sound3DMode::all() {
-                    let hint = match *mode {
-                        Sound3DMode::FrontStereo => t!("audio_mode_front_stereo_hint"),
-                        Sound3DMode::RearStereo => t!("audio_mode_rear_stereo_hint"),
-                        Sound3DMode::SurroundRearLockbar => t!("audio_mode_surround_rear_hint"),
-                        Sound3DMode::SurroundFrontLockbar => t!("audio_mode_surround_front_hint"),
-                        Sound3DMode::SsfLegacy => t!("audio_mode_ssf_legacy_hint"),
-                        Sound3DMode::SsfNew => t!("audio_mode_ssf_new_hint"),
-                    };
                     // A click is a choice, on the mode already shown too: it
                     // is what replaces a mode set in VPX and not offered here
                     let selected = self.audio.sound_3d_mode == *mode;
                     if ui
                         .radio(selected, t!(mode.label()))
-                        .on_hover_text(hint)
+                        .on_hover_text(t!(mode.hint()))
                         .clicked()
                     {
                         self.audio.choose_sound_3d_mode(*mode);
@@ -166,6 +179,11 @@ impl App {
                         ui.label(t!("audio_card_stereo"));
                         ui.label(format!("  {}", t!("audio_wiring_stereo_front")));
                         ui.label(format!("  {}", t!("audio_wiring_stereo_no_spatial")));
+                    }
+                    Sound3DMode::FrontRight => {
+                        ui.label(t!("audio_card_stereo"));
+                        ui.label(format!("  {}", t!("audio_wiring_split_left")));
+                        ui.label(format!("  {}", t!("audio_wiring_split_right")));
                     }
                     Sound3DMode::SurroundRearLockbar => {
                         ui.label(t!("audio_card_51"));
@@ -270,6 +288,73 @@ impl App {
                         .suffix(" LUFS"),
                     );
                 });
+            },
+        );
+
+        // Haptic output (VPX 10.9): the playfield sounds once more, for
+        // shakers and exciters. Off until an output is named.
+        theme::section(
+            ui,
+            &t!("audio_haptic"),
+            Some(&t!("audio_haptic_intro")),
+            |ui| {
+                let on = !self.audio.device_haptic.is_empty();
+                egui::Grid::new("audio_haptic")
+                    .min_col_width(150.0)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(t!("audio_haptic_device"));
+                            help_marker(ui, &t!("audio_haptic_device_hint"));
+                        });
+                        egui::ComboBox::from_id_salt("device_haptic")
+                            .selected_text(if on {
+                                self.audio.device_haptic.clone()
+                            } else {
+                                t!("audio_haptic_off").to_string()
+                            })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut self.audio.device_haptic,
+                                    String::new(),
+                                    t!("audio_haptic_off"),
+                                );
+                                for dev in &self.audio.available_devices {
+                                    ui.selectable_value(
+                                        &mut self.audio.device_haptic,
+                                        dev.clone(),
+                                        dev,
+                                    );
+                                }
+                            });
+                        ui.end_row();
+
+                        // The level and the layout only count with an output
+                        ui.label(t!("audio_haptic_volume"));
+                        ui.add_enabled(
+                            on,
+                            egui::Slider::new(&mut self.audio.haptic_volume, 0..=100).suffix("%"),
+                        );
+                        ui.end_row();
+
+                        ui.horizontal(|ui| {
+                            ui.label(t!("audio_haptic_mode"));
+                            help_marker(ui, &t!("audio_haptic_mode_hint"));
+                        });
+                        ui.add_enabled_ui(on, |ui| {
+                            egui::ComboBox::from_id_salt("haptic_mode")
+                                .selected_text(t!(self.audio.haptic_mode.label()))
+                                .show_ui(ui, |ui| {
+                                    for mode in Sound3DMode::all() {
+                                        let selected = self.audio.haptic_mode == *mode;
+                                        if ui.selectable_label(selected, t!(mode.label())).clicked()
+                                        {
+                                            self.audio.choose_haptic_mode(*mode);
+                                        }
+                                    }
+                                });
+                        });
+                        ui.end_row();
+                    });
             },
         );
 

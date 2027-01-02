@@ -218,6 +218,8 @@ mod tests {
             "tilt_plumb_recommended",
             "tilt_plumb_help",
             "tilt_plumb_off_warning",
+            "tilt_plumb_overlay",
+            "tilt_plumb_overlay_help",
             "tilt_visual_label",
             "tilt_visual_help",
             "tilt_legend_deadzone_what",

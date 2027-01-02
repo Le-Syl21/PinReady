@@ -11,9 +11,25 @@ pub enum Sound3DMode {
     SurroundFrontLockbar = 3,
     SsfLegacy = 4,
     SsfNew = 5,
+    /// Every playfield sound on the right channel (VPX 10.9). With the
+    /// backglass on the left one (`BackglassMode::FrontLeft`), a single
+    /// stereo output feeds both.
+    FrontRight = 6,
 }
 
 impl Sound3DMode {
+    /// VPX's labels of the list, in order: what a hand-written ini may hold
+    /// instead of the number (`VpxConfig::get_choice`).
+    pub const VPX_LABELS: [&'static str; 7] = [
+        "2 Front channels",
+        "2 Rear channels",
+        "Up to 6 channels. Rear at lockbar",
+        "Up to 6 channels. Front at lockbar",
+        "6ch Side & Rear at lockbar. Legacy mixing",
+        "6ch Side & Rear at lockbar. New mixing",
+        "Front right channel only",
+    ];
+
     /// i18n key for this mode's radio label. Translate at the call site with
     /// `t!(mode.label())` — kept UI-agnostic so this module stays free of
     /// the locale layer.
@@ -25,6 +41,20 @@ impl Sound3DMode {
             Self::SurroundFrontLockbar => "audio_mode_surround_front",
             Self::SsfLegacy => "audio_mode_ssf_legacy",
             Self::SsfNew => "audio_mode_ssf_new",
+            Self::FrontRight => "audio_mode_front_right",
+        }
+    }
+
+    /// i18n key of the sentence that says what this mode is for.
+    pub fn hint(&self) -> &'static str {
+        match self {
+            Self::FrontStereo => "audio_mode_front_stereo_hint",
+            Self::RearStereo => "audio_mode_rear_stereo_hint",
+            Self::SurroundRearLockbar => "audio_mode_surround_rear_hint",
+            Self::SurroundFrontLockbar => "audio_mode_surround_front_hint",
+            Self::SsfLegacy => "audio_mode_ssf_legacy_hint",
+            Self::SsfNew => "audio_mode_ssf_new_hint",
+            Self::FrontRight => "audio_mode_front_right_hint",
         }
     }
 
@@ -36,13 +66,14 @@ impl Sound3DMode {
             3 => Self::SurroundFrontLockbar,
             4 => Self::SsfLegacy,
             5 => Self::SsfNew,
+            6 => Self::FrontRight,
             _ => Self::FrontStereo,
         }
     }
 
     /// Whether `v`, a `Sound3D` value read from the ini, is one of the modes
-    /// offered here. VPX has more: 6 is "Front right channel only", the
-    /// playfield half of a split stereo output.
+    /// offered here: all seven of VPX 10.9. Anything else (a mode of a later
+    /// VPX) is kept in the ini rather than replaced.
     pub fn offers(v: i32) -> bool {
         Self::all().iter().any(|mode| *mode as i32 == v)
     }
@@ -55,14 +86,54 @@ impl Sound3DMode {
             Self::SurroundFrontLockbar,
             Self::SsfLegacy,
             Self::SsfNew,
+            Self::FrontRight,
         ]
     }
 
     /// `true` for the 2-channel modes (`FrontStereo`, `RearStereo`) where
     /// the wizard's front↔lockbar and top/bottom-speaker tests aren't
-    /// meaningful — there's only a single stereo pair to validate.
+    /// meaningful — there's only a single stereo pair to validate. Also for
+    /// `FrontRight`, which plays on one channel of such a pair.
     pub fn is_stereo(&self) -> bool {
-        matches!(self, Self::FrontStereo | Self::RearStereo)
+        matches!(
+            self,
+            Self::FrontStereo | Self::RearStereo | Self::FrontRight
+        )
+    }
+}
+
+/// `[Player] Sound3DBackglass` (VPX 10.9): where the backglass sound (music,
+/// voices) goes on its output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackglassMode {
+    /// Both front channels: VPX's default.
+    Stereo = 0,
+    /// Mixed down to the left channel only, which leaves the right one to
+    /// the playfield (`Sound3DMode::FrontRight`).
+    FrontLeft = 1,
+}
+
+impl BackglassMode {
+    /// VPX's labels of the list, in order (see `Sound3DMode::VPX_LABELS`).
+    pub const VPX_LABELS: [&'static str; 2] = ["2 Front channels", "Front left channel only"];
+
+    /// i18n key for this mode's label, translated at the call site.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Stereo => "audio_bg_mode_stereo",
+            Self::FrontLeft => "audio_bg_mode_left",
+        }
+    }
+
+    pub fn from_i32(v: i32) -> Self {
+        match v {
+            1 => Self::FrontLeft,
+            _ => Self::Stereo,
+        }
+    }
+
+    pub fn all() -> &'static [BackglassMode] {
+        &[Self::Stereo, Self::FrontLeft]
     }
 }
 
@@ -154,6 +225,14 @@ pub fn valid_loudness_target(target: f32) -> f32 {
     stepped.clamp(LOUDNESS_TARGET_MIN, LOUDNESS_TARGET_MAX)
 }
 
+/// Whether `[Player] key` holds anything at all: `false` for no key and for
+/// the empty `Key =` VPX writes for a default.
+fn holds_a_value(config: &crate::config::VpxConfig, key: &str) -> bool {
+    config
+        .get("Player", key)
+        .is_some_and(|v| !v.trim().is_empty())
+}
+
 #[derive(Debug, Clone)]
 pub struct AudioConfig {
     pub available_devices: Vec<String>,
@@ -176,6 +255,24 @@ pub struct AudioConfig {
     /// on the first render so the user lands on a sensible mode
     /// instead of the unconditional `FrontStereo` default.
     pub sound_3d_from_ini: bool,
+    /// Where the backglass sound goes on its output
+    /// (`[Player] Sound3DBackglass`).
+    pub backglass_mode: BackglassMode,
+    /// Set while the ini holds a `Sound3DBackglass` value this page does not
+    /// offer: it is left as it is until a mode is chosen here, the way
+    /// `sound_3d_unoffered` does for the playfield.
+    pub backglass_mode_unoffered: bool,
+    /// The haptic output (`[Player] SoundDeviceHaptic`): a copy of the
+    /// playfield sounds for shakers and exciters. Empty is off, VPX's
+    /// default; VPX never falls back to the default device for it.
+    pub device_haptic: String,
+    /// How the haptic output spreads the sounds (`[Player] Sound3DHaptic`),
+    /// with the same modes as the playfield.
+    pub haptic_mode: Sound3DMode,
+    /// Same as `backglass_mode_unoffered`, for `Sound3DHaptic`.
+    pub haptic_mode_unoffered: bool,
+    /// Level of the haptic output, 0 to 100 (`[Player] HapticVolume`).
+    pub haptic_volume: i32,
     pub music_volume: i32,
     pub sound_volume: i32,
     /// Loudness: VPX brings every table to the same level. On unless the
@@ -200,6 +297,12 @@ impl Default for AudioConfig {
             sound_3d_mode: Sound3DMode::FrontStereo,
             sound_3d_unoffered: None,
             sound_3d_from_ini: false,
+            backglass_mode: BackglassMode::Stereo,
+            backglass_mode_unoffered: false,
+            device_haptic: String::new(),
+            haptic_mode: Sound3DMode::FrontStereo,
+            haptic_mode_unoffered: false,
+            haptic_volume: 100,
             music_volume: 100,
             sound_volume: 100,
             loudness: true,
@@ -223,13 +326,32 @@ impl AudioConfig {
         // doesn't fire on the first frame just because the field
         // transitioned from default-empty to the loaded ini value.
         self.prev_device_pf = self.device_pf.clone();
-        if let Some(v) = config.get_i32("Player", "Sound3D") {
+        // A number, or one of VPX's labels written by hand. A number VPX
+        // does not know is remembered so that saving leaves it alone.
+        if let Some(v) = config
+            .get_choice("Player", "Sound3D", &Sound3DMode::VPX_LABELS)
+            .or_else(|| config.get_i32("Player", "Sound3D"))
+        {
             self.sound_3d_mode = Sound3DMode::from_i32(v);
             self.sound_3d_unoffered = (!Sound3DMode::offers(v)).then_some(v);
             self.sound_3d_from_ini = true;
         } else {
             self.sound_3d_unoffered = None;
             self.sound_3d_from_ini = false;
+        }
+        let backglass = config.get_choice("Player", "Sound3DBackglass", &BackglassMode::VPX_LABELS);
+        self.backglass_mode = backglass.map_or(BackglassMode::Stereo, BackglassMode::from_i32);
+        self.backglass_mode_unoffered =
+            backglass.is_none() && holds_a_value(config, "Sound3DBackglass");
+        // An empty key reads as no key: off, whatever was loaded before
+        self.device_haptic = config
+            .get("Player", "SoundDeviceHaptic")
+            .unwrap_or_default();
+        let haptic = config.get_choice("Player", "Sound3DHaptic", &Sound3DMode::VPX_LABELS);
+        self.haptic_mode = haptic.map_or(Sound3DMode::FrontStereo, Sound3DMode::from_i32);
+        self.haptic_mode_unoffered = haptic.is_none() && holds_a_value(config, "Sound3DHaptic");
+        if let Some(v) = config.get_i32("Player", "HapticVolume") {
+            self.haptic_volume = v;
         }
         if let Some(v) = config.get_i32("Player", "MusicVolume") {
             self.music_volume = v;
@@ -310,12 +432,16 @@ impl AudioConfig {
     }
 
     /// Map an OS-reported channel count to the Sound3D mode that best
-    /// matches a typical pincab wiring. Stereo systems → mode 1
-    /// (rear stereo / lockbar); 5.1 → mode 3 (surround front at
-    /// lockbar); 7.1 → mode 5 (SSF new). Anything else falls back to
-    /// rear stereo.
+    /// matches a typical pincab wiring. Stereo systems → mode 0 (front
+    /// stereo, VPX's default); 5.1 → mode 3 (surround front at
+    /// lockbar); 7.1 → mode 5 (SSF new). Anything else (a 4-channel
+    /// card) falls back to rear stereo.
     pub fn recommended_sound_3d_mode(channels: u8) -> Sound3DMode {
         match channels {
+            // A plain stereo output: VPX's own default. VPX plays the
+            // playfield the same way in both 2-channel modes on such an
+            // output, so this only decides which one is shown as chosen.
+            1 | 2 => Sound3DMode::FrontStereo,
             6 => Sound3DMode::SurroundFrontLockbar,
             8 => Sound3DMode::SsfNew,
             _ => Sound3DMode::RearStereo,
@@ -330,6 +456,20 @@ impl AudioConfig {
         self.sound_3d_unoffered = None;
     }
 
+    /// Choose where the backglass sound goes, as the Sound page does for the
+    /// user: from then on this mode is the one saved.
+    pub fn choose_backglass_mode(&mut self, mode: BackglassMode) {
+        self.backglass_mode = mode;
+        self.backglass_mode_unoffered = false;
+    }
+
+    /// Choose how the haptic output spreads the sounds (see
+    /// `choose_backglass_mode`).
+    pub fn choose_haptic_mode(&mut self, mode: Sound3DMode) {
+        self.haptic_mode = mode;
+        self.haptic_mode_unoffered = false;
+    }
+
     pub fn save_to_config(&self, config: &mut crate::config::VpxConfig) {
         config.set_sound_device_bg(&self.device_bg);
         config.set_sound_device_pf(&self.device_pf);
@@ -338,6 +478,16 @@ impl AudioConfig {
         if self.sound_3d_unoffered.is_none() {
             config.set_sound_3d_mode(self.sound_3d_mode as i32);
         }
+        if !self.backglass_mode_unoffered {
+            config.set_sound_3d_backglass(self.backglass_mode as i32);
+        }
+        // An empty name is "off", which is also what VPX reads from a key
+        // left empty
+        config.set_sound_device_haptic(&self.device_haptic);
+        if !self.haptic_mode_unoffered {
+            config.set_sound_3d_haptic(self.haptic_mode as i32);
+        }
+        config.set_haptic_volume(self.haptic_volume.clamp(0, 100));
         config.set_music_volume(self.music_volume);
         config.set_sound_volume(self.sound_volume);
         // Always written, so an unticked box stays off: the start-up default
@@ -949,18 +1099,24 @@ mod tests {
         assert_eq!(Sound3DMode::from_i32(3), Sound3DMode::SurroundFrontLockbar);
         assert_eq!(Sound3DMode::from_i32(4), Sound3DMode::SsfLegacy);
         assert_eq!(Sound3DMode::from_i32(5), Sound3DMode::SsfNew);
+        assert_eq!(Sound3DMode::from_i32(6), Sound3DMode::FrontRight);
     }
 
     #[test]
     fn sound_3d_mode_from_i32_invalid_defaults() {
         assert_eq!(Sound3DMode::from_i32(-1), Sound3DMode::FrontStereo);
-        assert_eq!(Sound3DMode::from_i32(6), Sound3DMode::FrontStereo);
+        assert_eq!(Sound3DMode::from_i32(7), Sound3DMode::FrontStereo);
         assert_eq!(Sound3DMode::from_i32(999), Sound3DMode::FrontStereo);
     }
 
     #[test]
-    fn sound_3d_mode_all_has_6_entries() {
-        assert_eq!(Sound3DMode::all().len(), 6);
+    fn sound_3d_mode_all_has_the_7_entries_of_vpx() {
+        assert_eq!(Sound3DMode::all().len(), 7);
+        assert_eq!(Sound3DMode::all().len(), Sound3DMode::VPX_LABELS.len());
+        // In VPX's order: a mode is its own index in the list
+        for (index, mode) in Sound3DMode::all().iter().enumerate() {
+            assert_eq!(*mode as usize, index);
+        }
     }
 
     #[test]
@@ -974,6 +1130,7 @@ mod tests {
     fn sound_3d_mode_labels_not_empty() {
         for mode in Sound3DMode::all() {
             assert!(!mode.label().is_empty());
+            assert!(!mode.hint().is_empty());
         }
     }
 
@@ -986,6 +1143,10 @@ mod tests {
         assert!(cfg.device_bg.is_empty());
         assert!(cfg.device_pf.is_empty());
         assert_eq!(cfg.sound_3d_mode, Sound3DMode::FrontStereo);
+        assert_eq!(cfg.backglass_mode, BackglassMode::Stereo);
+        assert!(cfg.device_haptic.is_empty());
+        assert_eq!(cfg.haptic_mode, Sound3DMode::FrontStereo);
+        assert_eq!(cfg.haptic_volume, 100);
         assert_eq!(cfg.music_volume, 100);
         assert_eq!(cfg.sound_volume, 100);
         assert!(cfg.loudness);
@@ -1047,17 +1208,17 @@ mod tests {
 
     #[test]
     fn a_sound_3d_mode_not_offered_here_survives_a_save() {
-        // 6 is VPX's "Front right channel only"
-        let mut cfg = config_from_str("[Player]\nSound3D = 6\nMusicVolume = 40\n");
+        // VPX 10.9 stops at 6: 7 stands for a mode of a later VPX
+        let mut cfg = config_from_str("[Player]\nSound3D = 7\nMusicVolume = 40\n");
         let mut audio = AudioConfig::default();
         audio.load_from_config(&cfg);
         assert_eq!(audio.sound_3d_mode, Sound3DMode::FrontStereo);
-        assert_eq!(audio.sound_3d_unoffered, Some(6));
+        assert_eq!(audio.sound_3d_unoffered, Some(7));
 
         // Saving the page (another setting changed) leaves the mode alone
         audio.music_volume = 55;
         audio.save_to_config(&mut cfg);
-        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(6));
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(7));
         assert_eq!(cfg.get_i32("Player", "MusicVolume"), Some(55));
 
         // Choosing a mode here replaces it, the first one included
@@ -1069,8 +1230,229 @@ mod tests {
         for mode in Sound3DMode::all() {
             assert!(Sound3DMode::offers(*mode as i32));
         }
-        assert!(!Sound3DMode::offers(6));
+        assert!(!Sound3DMode::offers(7));
         assert!(!Sound3DMode::offers(-1));
+    }
+
+    // --- The outputs of VPX 10.9 ---
+
+    #[test]
+    fn the_front_right_mode_is_read_chosen_and_saved() {
+        // Set in VPX: shown as it is, and saved as it is
+        let mut cfg = config_from_str("[Player]\nSound3D = 6\n");
+        let mut audio = loaded("[Player]\nSound3D = 6\n");
+        assert_eq!(audio.sound_3d_mode, Sound3DMode::FrontRight);
+        assert_eq!(audio.sound_3d_unoffered, None);
+        assert!(audio.sound_3d_from_ini);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(6));
+
+        // Chosen here
+        let mut cfg = config_from_str("[Player]\nSound3D = 0\n");
+        audio.load_from_config(&cfg);
+        audio.choose_sound_3d_mode(Sound3DMode::FrontRight);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(6));
+
+        // One channel of a stereo pair: the speaker test of the 2-channel modes
+        assert!(Sound3DMode::FrontRight.is_stereo());
+        assert!(!Sound3DMode::SsfNew.is_stereo());
+    }
+
+    #[test]
+    fn a_mode_written_by_hand_as_its_vpx_label_is_followed() {
+        let ini = "[Player]\nSound3D = 2 Rear channels\n\
+                   Sound3DBackglass = Front left channel only\n\
+                   Sound3DHaptic = Front right channel only\n";
+        let audio = loaded(ini);
+        assert_eq!(audio.sound_3d_mode, Sound3DMode::RearStereo);
+        // A choice, not an unset key: the sound card is not asked again
+        assert!(audio.sound_3d_from_ini);
+        assert_eq!(audio.backglass_mode, BackglassMode::FrontLeft);
+        assert_eq!(audio.haptic_mode, Sound3DMode::FrontRight);
+
+        let mut cfg = config_from_str(ini);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3D"), Some(1));
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(1));
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(6));
+    }
+
+    #[test]
+    fn the_new_outputs_are_at_the_vpx_defaults_until_the_ini_says_otherwise() {
+        // No key at all, then the empty keys VPX writes for its defaults
+        for ini in [
+            "",
+            "[Player]\nSound3DBackglass =\nSoundDeviceHaptic =\nSound3DHaptic =\nHapticVolume =\n",
+        ] {
+            let audio = loaded(ini);
+            assert_eq!(audio.backglass_mode, BackglassMode::Stereo, "{ini:?}");
+            assert!(!audio.backglass_mode_unoffered, "{ini:?}");
+            assert!(audio.device_haptic.is_empty(), "{ini:?}");
+            assert_eq!(audio.haptic_mode, Sound3DMode::FrontStereo, "{ini:?}");
+            assert!(!audio.haptic_mode_unoffered, "{ini:?}");
+            assert_eq!(audio.haptic_volume, 100, "{ini:?}");
+        }
+        // A fresh setup writes those same defaults: the haptic output off
+        let mut cfg = config_from_str("");
+        AudioConfig::default().save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(0));
+        assert_eq!(cfg.get("Player", "SoundDeviceHaptic"), None);
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(0));
+        assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(100));
+    }
+
+    #[test]
+    fn the_backglass_and_haptic_settings_round_trip() {
+        let mut cfg = config_from_str("");
+        let mut audio = AudioConfig {
+            device_haptic: "Shaker amp".to_string(),
+            haptic_volume: 35,
+            ..Default::default()
+        };
+        audio.choose_backglass_mode(BackglassMode::FrontLeft);
+        audio.choose_haptic_mode(Sound3DMode::SsfNew);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(1));
+        assert_eq!(
+            cfg.get("Player", "SoundDeviceHaptic"),
+            Some("Shaker amp".to_string())
+        );
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(5));
+        assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(35));
+
+        let mut reloaded = AudioConfig::default();
+        reloaded.load_from_config(&cfg);
+        assert_eq!(reloaded.backglass_mode, BackglassMode::FrontLeft);
+        // The name stands whether that output is plugged in today or not
+        assert!(reloaded.available_devices.is_empty());
+        assert_eq!(reloaded.device_haptic, "Shaker amp");
+        assert_eq!(reloaded.haptic_mode, Sound3DMode::SsfNew);
+        assert_eq!(reloaded.haptic_volume, 35);
+
+        // Turned off here: the name is emptied, the level and the mode stay
+        reloaded.device_haptic.clear();
+        reloaded.save_to_config(&mut cfg);
+        assert_eq!(cfg.get("Player", "SoundDeviceHaptic"), None);
+        reloaded.load_from_config(&cfg);
+        assert!(reloaded.device_haptic.is_empty());
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(5));
+        assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(35));
+    }
+
+    #[test]
+    fn a_backglass_or_haptic_mode_not_offered_here_survives_a_save() {
+        // Modes of a later VPX: 10.9 has 2 for the backglass and 7 for the rest
+        let ini = "[Player]\nSound3DBackglass = 2\nSound3DHaptic = 9\nHapticVolume = 80\n";
+        let mut cfg = config_from_str(ini);
+        let mut audio = loaded(ini);
+        assert_eq!(audio.backglass_mode, BackglassMode::Stereo);
+        assert!(audio.backglass_mode_unoffered);
+        assert_eq!(audio.haptic_mode, Sound3DMode::FrontStereo);
+        assert!(audio.haptic_mode_unoffered);
+
+        // Saving the page (another setting changed) leaves both alone
+        audio.haptic_volume = 60;
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(2));
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(9));
+        assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(60));
+
+        // Choosing a mode here replaces it, the first one included
+        audio.choose_backglass_mode(BackglassMode::Stereo);
+        audio.choose_haptic_mode(Sound3DMode::FrontStereo);
+        audio.save_to_config(&mut cfg);
+        assert_eq!(cfg.get_i32("Player", "Sound3DBackglass"), Some(0));
+        assert_eq!(cfg.get_i32("Player", "Sound3DHaptic"), Some(0));
+    }
+
+    #[test]
+    fn the_haptic_level_is_never_written_out_of_range() {
+        for (held, written) in [(250, 100), (-5, 0), (42, 42)] {
+            let mut cfg = config_from_str("");
+            let audio = AudioConfig {
+                haptic_volume: held,
+                ..Default::default()
+            };
+            audio.save_to_config(&mut cfg);
+            assert_eq!(cfg.get_i32("Player", "HapticVolume"), Some(written));
+        }
+    }
+
+    #[test]
+    fn backglass_modes_are_the_2_entries_of_vpx() {
+        assert_eq!(BackglassMode::all().len(), BackglassMode::VPX_LABELS.len());
+        for (index, mode) in BackglassMode::all().iter().enumerate() {
+            assert_eq!(*mode as usize, index);
+            assert_eq!(BackglassMode::from_i32(*mode as i32), *mode);
+            assert!(!mode.label().is_empty());
+        }
+        assert_eq!(BackglassMode::from_i32(7), BackglassMode::Stereo);
+    }
+
+    #[test]
+    fn the_mode_suggested_for_a_sound_card_follows_its_channels() {
+        // A stereo output gets VPX's own default
+        assert_eq!(
+            AudioConfig::recommended_sound_3d_mode(2),
+            Sound3DMode::FrontStereo
+        );
+        assert_eq!(
+            AudioConfig::recommended_sound_3d_mode(1),
+            Sound3DMode::FrontStereo
+        );
+        assert_eq!(
+            AudioConfig::recommended_sound_3d_mode(4),
+            Sound3DMode::RearStereo
+        );
+        assert_eq!(
+            AudioConfig::recommended_sound_3d_mode(6),
+            Sound3DMode::SurroundFrontLockbar
+        );
+        assert_eq!(
+            AudioConfig::recommended_sound_3d_mode(8),
+            Sound3DMode::SsfNew
+        );
+    }
+
+    #[test]
+    fn every_language_has_the_texts_of_the_new_outputs() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
+        let mut keys = vec![
+            "audio_bg_mode",
+            "audio_bg_mode_hint",
+            "audio_wiring_split_left",
+            "audio_wiring_split_right",
+            "audio_haptic",
+            "audio_haptic_intro",
+            "audio_haptic_device",
+            "audio_haptic_device_hint",
+            "audio_haptic_off",
+            "audio_haptic_volume",
+            "audio_haptic_mode",
+            "audio_haptic_mode_hint",
+        ];
+        for mode in Sound3DMode::all() {
+            keys.extend([mode.label(), mode.hint()]);
+        }
+        keys.extend(BackglassMode::all().iter().map(BackglassMode::label));
+        let mut files = 0;
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("toml") {
+                continue;
+            }
+            files += 1;
+            let text = std::fs::read_to_string(&path).unwrap();
+            for key in &keys {
+                assert!(
+                    text.lines().any(|l| l.starts_with(&format!("{key} = \""))),
+                    "{} lacks {key}",
+                    path.display()
+                );
+            }
+        }
+        assert!(files >= 26, "{files} language files");
     }
 
     // --- Loudness ---

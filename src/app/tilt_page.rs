@@ -324,6 +324,19 @@ impl App {
                     ui.add_space(4.0);
                     ui.colored_label(theme::pal(ui.ctx()).warning, t!("tilt_plumb_off_warning"));
                 }
+                // PlumbOverlay (VPX 10.9): the plumb can tilt the table
+                // without being drawn. Nothing to draw without a plumb.
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.add_enabled(
+                        self.tilt.plumb_enabled,
+                        egui::Checkbox::new(
+                            &mut self.tilt.plumb_overlay,
+                            t!("tilt_plumb_overlay").to_string(),
+                        ),
+                    );
+                    help_marker(ui, &t!("tilt_plumb_overlay_help"));
+                });
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.label(t!("tilt_visual_label"));

@@ -152,7 +152,7 @@ PlayfieldWndX = 0
 PlayfieldWndY = 0
 PlayfieldWidth = 3840
 PlayfieldHeight = 2160
-BGSet = 2  ; View mode: 0=Desktop/FSS, 1=Cabinet, 2=FSS — auto-set to 1 (Cabinet) when 2+ screens, but always editable by user
+BGSet = 2  ; View mode: 0=Desktop (FSS view on the tables that have one), 1=Cabinet, 2=Desktop (no FSS) — auto-set to 1 (Cabinet) when 2+ screens, but always editable by user
 
 [Backglass]
 BackglassOutput = 1  ; Floating
@@ -423,6 +423,8 @@ PinReady configures **sensitivity tuning only**:
 | NudgeFilter0 / NudgeFilter1 | Anti-noise filter on sensors | 0 | 0/1 |
 | NudgeOrientation0 / NudgeOrientation1 | Sensor orientation | 0.0 | 0.0–360.0 |
 
+The virtual plumb has two checkboxes: `SimulatedPlumb` (use it) and, since VPX 10.9, `PlumbOverlay` (draw it over the table while playing, default on). VPX only draws the overlay while the plumb is simulated, so the second box is greyed out without the first.
+
 ### Page 4 — Audio configuration
 
 **Dual audio device model** in VPX:
@@ -442,6 +444,13 @@ PinReady configures **sensitivity tuning only**:
 | 3 | 6 channels, Front at lockbar | 5.1 surround, front = lockbar |
 | 4 | 6ch Side & Rear at lockbar, Legacy | SSF legacy mixing |
 | 5 | 6ch Side & Rear at lockbar, New | SSF new mixing |
+| 6 | Front right channel only | One stereo output shared with the backglass (see below) |
+
+`Sound3DMode::VPX_LABELS` holds VPX's own label of each value: VPX reads an enum from its number or from that exact label, and `VpxConfig::get_choice` does the same. A value outside the list is kept as it is in the ini (`sound_3d_unoffered`) until the user picks a mode. A stereo card is pre-selected on mode 0, VPX's default.
+
+**Backglass speakers** (`Sound3DBackglass`, VPX 10.9): `0` 2 Front channels (default), `1` Front left channel only. With the playfield on mode 6, both share one stereo output: music left, mechanical sounds right. The wiring guide draws that case.
+
+**Vibrations** (haptic output, VPX 10.9): `SoundDeviceHaptic` (empty = off, the default; VPX never falls back to another output), `HapticVolume` (0–100, default 100) and `Sound3DHaptic` (the same seven values as `Sound3D`, default 0). The playfield sounds are played once more on that output for shakers or exciters. Loudness does not touch it.
 
 **Step 4: Volumes** — sliders for `MusicVolume` (backglass) and `SoundVolume` (playfield), range 0–100.
 
@@ -583,7 +592,7 @@ Do not hardcode section names or key names — the ini format evolves.
 **Read the actual ini file at startup** to discover available keys and sections dynamically.
 
 **Never touch `Plugin.PinMAME.*`** — PinReady must never disable PinMAME audio (or any PinMAME setting). Only settings PinReady writes:
-- `[Player]` — PlayfieldDisplay/Width/Height/FullScreen, BGSet, NudgeStrength, MusicVolume, SoundVolume, Loudness, LoudnessTarget, rendering options
+- `[Player]` — PlayfieldDisplay/Width/Height/FullScreen, BGSet, NudgeStrength, MusicVolume, SoundVolume, Sound3D, Sound3DBackglass, SoundDeviceHaptic, Sound3DHaptic, HapticVolume, Loudness, LoudnessTarget, SimulatedPlumb, PlumbOverlay, rendering options
 - `[Backglass]` / `[ScoreView]` / `[Topper]` — Output, Display, Width, Height, **FullScreen** (0 windowed on real Xorg, 1 borderless FS otherwise — see *Display driver + window placement*)
 - `[Input]` — Device.* + Mapping.*
 - `[Plugin.B2SLegacy]` — backglass overlay flags (B2SHideGrill, ScoreViewDMDOverlay, etc.) only when no DMD screen is present
@@ -591,10 +600,12 @@ Only write back keys that already exist in the file, or that are explicitly docu
 
 **Rendering options the wizard exposes** (`[Player]`):
 - `SyncMode` — the four VPX values surfaced in the combo: `0` No sync, `1` Vertical sync, `2` Adaptive sync, `3` Frame pacing (VPX's own default). Each has an explanatory tooltip.
-- `MaxFramerate` — auto-set to the playfield's detected refresh rate.
+- `MaxFramerate` — auto-set to the playfield's detected refresh rate. Three states as in VPX: `-1` the screen's rate, `0` no limit (only counts with `SyncMode = 0`), or a number from 24 to 1000.
 - `ShowFPS` — FPS overlay, pre-checked (`1`).
 - `BallAntiStretch` — "Round ball", pre-checked (`1` — VPX defaults it off): compensates the render stretch that makes the ball look egg-shaped in fast motion. Cosmetic only.
-- AA / MSAA / FXAA / Sharpen / PFReflection / MaxTexDimension.
+- AA (`AAFactor`, 0.5–2 in steps of 0.05) / MSAA / FXAA / Sharpen / PFReflection / MaxTexDimension.
+- `FXAA` and `SSRefl` follow VPX 10.9: Quality FAAA (`7`) and on. VPX uses those defaults on a screen and turns both off in VR **only while the key is unset**, so `effects.rs` leaves the key unset as long as it holds the default (`save_fxaa`, `Effects::save`) and writes it once the user picks something else. A value already in the ini is never replaced by a default.
+- `ScreenPlayerZ` (eye height above the playfield) is kept inside VPX's 30–100 cm; a value from the ini stands until one of the two height controls is moved.
 
 **First run**: the wizard runs `VPX -h` once per session (`vpx_ini_rewrite.rs`): VPX loads and saves its ini in `InitInstance`, before any command, so it writes the full documented file (or migrates the existing one) and PinReady adopts it before layering the user's choices — so the ini stays the canonical annotated file rather than a sparse PinReady-only one. Skipped when `[Version] VPinball` already holds this binary's build (`10815430` for `v10.8.1-5430`): the file already has its schema. The standalone player prints the help and exits, with no window, on Windows too; VPX is stopped anyway once the rewritten file has settled. Skipped for the Windows editor build an older PinReady installed (its `-h` waits on a `MessageBox`), which PinReady replaces with the standalone player (`updater::is_windows_editor_build`).
 

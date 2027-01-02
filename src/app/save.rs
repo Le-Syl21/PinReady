@@ -212,7 +212,7 @@ impl App {
     pub(super) fn save_rendering(&mut self) {
         self.config.set_f32("Player", "AAFactor", self.aa_factor);
         self.config.set_i32("Player", "MSAASamples", self.msaa);
-        self.config.set_i32("Player", "FXAA", self.fxaa);
+        effects::save_fxaa(&mut self.config, self.fxaa);
         self.config.set_i32("Player", "Sharpen", self.sharpen);
         self.config
             .set_i32("Player", "PFReflection", self.pf_reflection);

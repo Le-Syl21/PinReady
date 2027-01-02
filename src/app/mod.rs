@@ -369,7 +369,7 @@ pub struct App {
     // Page 1 — Screens
     displays: Vec<DisplayInfo>,
     screen_count: usize,
-    view_mode: i32, // 0=Desktop, 1=Cabinet, 2=FSS
+    view_mode: i32, // BGSet: 0=Desktop (FSS view on the tables that have one), 1=Cabinet, 2=Desktop (no FSS)
     /// Furthest wizard step reached: the step strip lets the user jump to any
     /// step up to it (all of them once the wizard was completed before).
     wizard_furthest: usize,
@@ -419,7 +419,7 @@ pub struct App {
     // Page 2 — Rendering
     aa_factor: f32,            // Supersampling 0.5–2.0 (default 1.0)
     msaa: i32,                 // 0=Off, 1=4x, 2=6x, 3=8x
-    fxaa: i32,                 // 0=Off, 1–7 various modes
+    fxaa: i32,                 // 0=Off, 1–7 various modes (VPX 10.9 default: 7)
     sharpen: i32,              // 0=Off, 1=CAS, 2=Bilateral CAS
     pf_reflection: i32,        // 0–5 reflection quality
     max_tex_dim: i32,          // 512–16384
@@ -1269,7 +1269,7 @@ impl App {
         let player_x = config.get_f32("Player", "ScreenPlayerX").unwrap_or(0.0);
         let player_y = config.get_f32("Player", "ScreenPlayerY").unwrap_or(-10.0);
         let player_z = config.get_f32("Player", "ScreenPlayerZ").unwrap_or(70.0);
-        let player_height = player_z + lockbar_height + 12.0;
+        let player_height = player_z + lockbar_height + screens_page::EYES_BELOW_HEAD;
         (
             screen_inclination,
             lockbar_width,
@@ -1506,7 +1506,7 @@ impl App {
         (
             config.get_f32("Player", "AAFactor").unwrap_or(1.0),
             config.get_i32("Player", "MSAASamples").unwrap_or(0),
-            config.get_i32("Player", "FXAA").unwrap_or(0),
+            effects::load_fxaa(config),
             config.get_i32("Player", "Sharpen").unwrap_or(0),
             config.get_i32("Player", "PFReflection").unwrap_or(5),
             config.get_i32("Player", "MaxTexDimension").unwrap_or(16384),
@@ -2027,13 +2027,13 @@ impl App {
                 self.player_x = 0.0;
                 self.player_y = -10.0;
                 self.player_height = 167.0;
-                self.player_z = (self.player_height - 12.0 - self.lockbar_height).max(0.0);
+                self.player_z = screens_page::eye_height(self.player_height, self.lockbar_height);
                 self.external_dmd = false;
             }
             WizardPage::Rendering => {
                 self.aa_factor = 1.0;
                 self.msaa = 0;
-                self.fxaa = 0;
+                self.fxaa = effects::FXAA_DEFAULT;
                 self.sharpen = 0;
                 self.pf_reflection = 5;
                 self.max_tex_dim = 16384;
